@@ -1,5 +1,7 @@
 # OctoSense 日历
 
+**简体中文** · [English](README.en.md)
+
 > **在月历上点一天直接写日程（生日可设每年重复）；粘贴一段 ICS，看清冲突，改完无损导出。**
 
 运行在 OctoSense 隔离宿主里的脚本应用（Splash 语言，`bundle/main.splash` 一个文件）。
