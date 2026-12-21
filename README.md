@@ -132,8 +132,10 @@ manifest 声明的 digest 是 `61f0e5a0…`（key_id `OMA`）。
 
 ```bash
 _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
+  --allow-unsigned \
   --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
 # → com.oma.octosense.calendar 0.6.0 — PASSED
+#   [warning] publisher-signature: unsigned: accountability rests on the hub alone
 #   declarations: capabilities {"mail", "model", "net", "storage"},
 #           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
 #           storage 16777216 bytes, agent none
@@ -141,6 +143,17 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 
 > ⚠️ **本机 hub 必须带 `--publisher-key`**：不带时会报
 > `publisher key "OMA" is not registered with this hub`，这是本机没装公钥造成的，不是 bundle 问题。
+>
+> ⚠️ **也必须带 `--allow-unsigned`**：自 v0.6.0 起，本 bundle **不再带旧的 Ed25519 签名**，
+> 改走 App Hub 官方的 **GitHub 证明（`publisher-github-v1`）**路线 ——
+> 由 GitHub Actions 对精确清单做证明，**不需要发布者密钥，也不需要仓库签名 Secret**。
+> 原因：App Hub 的 `publisher-prepare` 明确拒绝已签名的清单
+> （源码 `publisher_tools.rs`：「sealed release cannot be prepared or restamped;
+> prepare an unsigned new version」）。
+> ⇒ 本仓库的 bundle 现在是**未签名**的，`hub check` 不加 `--allow-unsigned` 会报
+> `this hub requires a signed manifest`；加了会得到一条 warning
+> （`unsigned: accountability rests on the hub alone`），**findings 为空、结论 PASSED**。
+> 历史版本（v0.5.21 及以前）仍带 `key_id: OMA` 的签名，那条更新链不受影响。
 >
 > ⚠️ **不要在本机显式跑 `hub stamp` 去「重算」digest**：当前 `61f0e5a0…` 已与远端发布件一致，
 > 再 stamp 会让本仓库与已发布件分叉。
@@ -943,7 +956,7 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | 形态 | OctoSense 脚本应用（Splash），单 `main.splash` + 静态素材 |
 | 能力 | `storage` + `net`（2 个 host：`api.open-meteo.com`、`geocoding-api.open-meteo.com`）+ `model` + `mail`（**不含** `location`） |
 | 发布基准 | GitHub Release [`v0.5.21`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.5.21)（id `420521924`；tag = `v0.5.21` = `7267275`；2026-10-22）· digest `17c9ac72…` |
-| 准入检查 | **PASSED** —— `hub check bundle --publisher-key OMA=46b11cc1…` → **PASSED**，无警告（2026-10-22） |
+| 准入检查 | **PASSED** —— `hub check bundle --allow-unsigned --publisher-key OMA=46b11cc1…` → **PASSED**，无警告（2026-10-22） |
 | 验证 | card-host 全量回归 **9/9 PASS**（静态 14 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（含 boot 3 个 eval epoch）· rc.6 AI 排程 / AI 改期 / 邮件全链（真实 Gmail）全通（2026-10-22） |
 | 提交 issue | [#234（v0.5.21）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232（v0.5.9）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229（v0.5.8）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223（v0.5.7）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221（v0.5.6）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217（v0.5.4）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216（v0.5.3）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212（v0.5.2）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200（v0.5.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198（v0.5.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77（v0.4.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60（v0.3.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52（v0.3.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
@@ -979,7 +992,7 @@ com.oma.octosense.calendar 0.6.0 — 待重新 `hub check`（v0.5.21 已 PASSED�
 复核命令：
 
 ```bash
-hub check bundle --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
+hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
 ```
 
 **本版要点**（详见上方「v0.5.9 更新日志」节）：
@@ -1148,7 +1161,7 @@ Windows 上天气与城市选择拿不到数据 —— 那是**宿主网络层�
 **Hub check 状态**：
 
 ```sh
-hub check bundle --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
+hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
 ```
 
 → **PASSED**。

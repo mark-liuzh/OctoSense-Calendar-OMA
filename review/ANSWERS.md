@@ -3,6 +3,14 @@
 应用：`com.oma.octosense.calendar` · 版本 `0.6.0` · 队伍 OMA
 Bundle blake3：`61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f`
 
+⚠️ **发布方身份说明（ADR 0002 / `publisher-github-v1`）**：本应用的发布证明由
+**GitHub Actions 对精确清单做 attestation** 提供，**不再使用发布者密钥**。
+所以 `bundle/manifest.json` 的 `integrity` 里**只有 `bundle_blake3`，没有 `signature`** ——
+这是 App Hub 官方流程的硬要求（`publisher-prepare` 拒绝对已签名清单做 prepare）。
+`hub check` 因此需要 `--allow-unsigned`，会带一条 warning
+（`unsigned: accountability rests on the hub alone`），**findings 为空、结论 PASSED**。
+可核对：GitHub Actions run 链接与 `release-receipt.json` 里的 `pack_sha256`。
+
 本文件是**发布方的自评**，不是维护者的结论。审核以 `bundle/` 中的实际字节为准。
 
 扫描包：`review/QUESTIONS.json`（7 条，与 `hub scan` 输出一致）。
@@ -134,8 +142,8 @@ v0.6.0 的行为与 v0.5.9 **完全一致**（新增能力全部静默回落）�
 
 **发布方已完成的检查**（细节见 `review/GATE.txt` / `GATE.json`）：
 
-- `hub check bundle --publisher-key OMA=…` → **PASSED**，findings 为空
-- `hub scan bundle --publisher-key OMA=…` → 7 个问题，本文件逐条作答
+- `hub check bundle --allow-unsigned --publisher-key OMA=…` → **PASSED**，findings 为空
+- `hub scan bundle --allow-unsigned --publisher-key OMA=…` → 7 个问题，本文件逐条作答
 - 静态门禁 **15 道全绿**（含新增的 `host_compat_gate`，专门盯 Q3 的两条探测规矩）
 - ICS 往返无损判定：导出文本原样再导入仍为「新增 0 / 改期 0 / 跳过 N」
 - 权限声明零新增（`capabilities` 与 `network.hosts` 与 v0.5.9 相同）

@@ -4,7 +4,7 @@
 
 | 文件 | 内容 | 生成方式 |
 |---|---|---|
-| `GATE.txt` | 准入检查的完整输出 | `hub check bundle --publisher-key OMA=…` |
+| `GATE.txt` | 准入检查的完整输出 | `hub check bundle --allow-unsigned --publisher-key OMA=…` |
 | `GATE.json` | 同上，机器可读 | `hub check … --json` |
 | `QUESTIONS.json` | 扫描包里的 7 个问题（纯问题列表） | `hub scan bundle … --packet` |
 | `ANSWERS.md` | 发布方对这 7 个问题的逐条答复 | 人工撰写，每条引用源码位置 |

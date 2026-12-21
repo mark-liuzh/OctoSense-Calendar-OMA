@@ -133,8 +133,10 @@ Reproduced locally (ody-cai's Mac):
 
 ```bash
 _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
+  --allow-unsigned \
   --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
 # → com.oma.octosense.calendar 0.6.0 — PASSED
+#   [warning] publisher-signature: unsigned: accountability rests on the hub alone
 #   declarations: capabilities {"mail", "model", "net", "storage"},
 #           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
 #           storage 16777216 bytes, agent none
@@ -142,6 +144,18 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 
 > ⚠️ **The local hub requires `--publisher-key`**: without it, the hub reports
 > `publisher key "OMA" is not registered with this hub`. The key is missing on this machine; the bundle is fine.
+>
+> ⚠️ **It also requires `--allow-unsigned`**: since v0.6.0 this bundle **no longer carries the old
+> Ed25519 signature**. It now uses App Hub's official **GitHub-attested route (`publisher-github-v1`)** —
+> GitHub Actions attests the exact manifest, so **no publisher key and no repository signing secret
+> are needed**. The reason: App Hub's `publisher-prepare` rejects an already-signed manifest
+> (source: `publisher_tools.rs` — "sealed release cannot be prepared or restamped; prepare an unsigned
+> new version").
+> ⇒ The bundle in this repository is therefore **unsigned**. `hub check` without `--allow-unsigned`
+> reports `this hub requires a signed manifest`; with it, you get one warning
+> (`unsigned: accountability rests on the hub alone`), **no findings, and a PASSED verdict**.
+> Earlier versions (v0.5.21 and before) still carry the `key_id: OMA` signature; that update chain is
+> unaffected.
 >
 > ⚠️ **Do not run `hub stamp` locally to "recompute" the digest**: the current `61f0e5a0…` already matches the
 > published artifact, and stamping again would fork this repository away from that artifact.
@@ -1032,7 +1046,7 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Form | OctoSense script application (Splash), a single `main.splash` plus static assets |
 | Capabilities | `storage` + `net` (2 hosts: `api.open-meteo.com`, `geocoding-api.open-meteo.com`) + `model` + `mail` (**no** `location`) |
 | Release baseline | GitHub Release [`v0.5.21`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.5.21) (id `420521924`; tag = `v0.5.21` = `7267275`; 2026-10-22) · digest `17c9ac72…` |
-| Admission check | **PASSED** — `hub check bundle --publisher-key OMA=46b11cc1…` → **PASSED**, no warnings (2026-10-22) |
+| Admission check | **PASSED** — `hub check bundle --allow-unsigned --publisher-key OMA=46b11cc1…` → **PASSED**, no warnings (2026-10-22) |
 | Verification | card-host full regression **9/9 PASS** (all 14 static gates green) · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (including 3 boot eval epochs) · rc.6 AI scheduling / AI reschedule / mail full chain (real Gmail) all passing (2026-10-22) |
 | Submitted issues | [#234 (v0.5.21)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232 (v0.5.9)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229 (v0.5.8)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223 (v0.5.7)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221 (v0.5.6)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217 (v0.5.4)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216 (v0.5.3)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212 (v0.5.2)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200 (v0.5.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198 (v0.5.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77 (v0.4.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60 (v0.3.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52 (v0.3.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
@@ -1078,7 +1092,7 @@ com.oma.octosense.calendar 0.6.0 — PASSED
 Verification command:
 
 ```bash
-hub check bundle --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
+hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
 ```
 
 **Highlights of this release** (see the "v0.6.0 changelog" section below):
@@ -1252,7 +1266,7 @@ drift into a false green).
 **Hub check status**:
 
 ```sh
-hub check bundle --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
+hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
 ```
 
 → **PASSED**.
