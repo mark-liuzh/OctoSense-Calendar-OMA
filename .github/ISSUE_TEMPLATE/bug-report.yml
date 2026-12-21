@@ -1,0 +1,131 @@
+name: Report a problem
+description: 应用出问题了 / Something doesn't work as expected
+title: "bug: <一句话概括>"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        谢谢你发现问题。填得越具体，我们复现得越准。
+
+        **先看两件事：**
+        1. 你用的是**哪个版本**？v0.6.x 是测试版（提前适配上游还没发布的宿主服务），
+           建议继续用稳定版 **v0.5.9**。如果问题在 v0.5.9 上不复现，多半是宿主版本差异。
+        2. **请用虚构内容复现**：假的 ICS 文本、假的会议标题、假的邮箱。
+           应用的一切链路都不需要真实账户就能跑通。
+
+        **绝对不要贴**：OAuth code / token / 私钥 / 真实账户的日历或邮件内容 /
+        未脱敏的宿主日志 / 未脱敏的截图。Issue 是公开的，贴出来即等于泄露。
+
+        疑似**安全问题**请不要在这里贴细节 —— 见 [SECURITY.md](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/blob/main/SECURITY.md)。
+        可以用中文填写。
+
+  - type: input
+    id: app-version
+    attributes:
+      label: 应用版本
+      description: 应用内「关于」页显示的版本号，例如 `0.6.1`。
+      placeholder: "0.6.1"
+    validations:
+      required: true
+
+  - type: input
+    id: host-version
+    attributes:
+      label: 宿主版本
+      description: OctoSense 桌面宿主的版本。桌面版在「关于」里能看到，形如 `0.1.0-rc.6`；不确定就填 `unknown` 并说明你从哪里启动的。
+      placeholder: "0.1.0-rc.6"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 操作系统
+      options:
+        - macOS (Apple silicon)
+        - macOS (Intel)
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: 操作系统版本
+      description: "macOS: 点左上角  → 关于本机；Windows: 设置 → 系统 → 系统信息。"
+      placeholder: "macOS 15.3 / Windows 11 23H2"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: data-source
+    attributes:
+      label: 你用的是什么数据
+      description: 应用里能读到真实邮件的前提是宿主接了 mail 服务。请如实说明，不要贴内容本身。
+      options:
+        - 虚构 / 手工粘贴的 ICS 文本
+        - 宿主里接了真实邮箱（我只读了邮件主题，没读正文）
+        - 宿主里没接邮箱（面板提示「当前宿主未启用邮件服务」）
+        - 不涉及邮件
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 实际发生了什么
+      description: 你做了什么、看到了什么。报错信息请**原样粘贴**，不要转述。
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 你期望发生什么
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 从打开应用到出问题的每一步，按顺序写。用编号列表。
+    validations:
+      required: true
+
+  - type: textarea
+    id: ics-sample
+    attributes:
+      label: 复现用的 ICS 文本（可选）
+      description: |
+        把你粘进导入框的那段文本贴上来（**必须是虚构内容**，去掉真实标题、邮箱、姓名）。
+        贴出来我们能直接拿它跑一遍。
+      render: text
+
+  - type: textarea
+    id: output
+    attributes:
+      label: 完整输出 / 日志片段（可选）
+      description: |
+        宿主日志里 `[E] splash` 开头的行，或命令的完整输出。
+        **贴之前先脱敏**：路径、账户标识、邮箱、邮件片段请替换掉。
+      render: text
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 截图（可选）
+      description: 可以附截图，但请先遮住邮箱、姓名、行程等真实信息。
+
+  - type: checkboxes
+    id: redaction
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我贴的内容里**没有**token、私钥、真实账户数据或未脱敏日志
+          required: true
+        - label: 复现用的是**虚构内容**
+          required: true

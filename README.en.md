@@ -637,8 +637,12 @@ tools/                  Development and test tools (not part of the app runtime)
 seed.ics                Baseline test data (3 events covering three time formats)
 conflict.ics            Conflict test data (overlaps seed by 30 minutes)
 edge.ics                Edge test data (RRULE / EXDATE / RDATE / escapes / folded lines)
-.github/workflows/
-  publish-app.yml       App Hub publishing workflow: on tag push, produces the
+.github/
+  ISSUE_TEMPLATE/
+    bug-report.yml      Problem report template (fields mirror what SUPPORT.md asks for)
+    config.yml          Blank-issue switch plus three links (security / upstream / build)
+  workflows/
+    publish-app.yml     App Hub publishing workflow: on tag push, produces the
                         GitHub-attested app.bundle.pack.json (no publisher key needed)
 review/                 Release review records (for App Hub maintainers; not app runtime)
   GATE.txt / GATE.json  The hub check admission output (PASSED, no findings)
@@ -646,7 +650,9 @@ review/                 Release review records (for App Hub maintainers; not app
   ANSWERS.md            The publisher's answers, each citing source locations
   README.md             What these files are (and are not)
 PRIVACY.md              Privacy policy (listing's privacy_policy_url points here)
-SUPPORT.md              Support and reporting channel (listing's publisher.support points here)
+SUPPORT.md              Support and reporting channel (listing's publisher.support points
+                        at this repository's issue list; this file is its text version)
+SECURITY.md             Security policy (supported versions, how to report, redaction rules)
 docs/                   Test records, research notes, and demo videos
   media/                Demo videos (full 3:27 / short 1:39) and cover image
 ```

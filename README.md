@@ -630,8 +630,12 @@ tools/                  开发与实测工具（不属于应用运行时）
 seed.ics                基线测试数据（3 个事件，覆盖三种时间写法）
 conflict.ics            冲突测试数据（与 seed 重叠 30 分钟）
 edge.ics                边界测试数据（RRULE / EXDATE / RDATE / 转义 / 折行）
-.github/workflows/
-  publish-app.yml       App Hub 发布工作流：推 tag 时生成带 GitHub 证明的
+.github/
+  ISSUE_TEMPLATE/
+    bug-report.yml      问题反馈模板（字段对齐 SUPPORT.md 的要求）
+    config.yml          空白 issue 开关 + 三个外链入口（安全 / 上游 / 构建）
+  workflows/
+    publish-app.yml     App Hub 发布工作流：推 tag 时生成带 GitHub 证明的
                         app.bundle.pack.json（无需发布者密钥）
 review/                 发布审核记录（给 App Hub 维护者复核，非应用运行时）
   GATE.txt / GATE.json  hub check 的准入检查输出（PASSED，findings 为空）
@@ -639,7 +643,9 @@ review/                 发布审核记录（给 App Hub 维护者复核，非�
   ANSWERS.md            发布方逐条答复（每条引用源码位置）
   README.md             这些文件的性质说明
 PRIVACY.md              隐私说明（listing 的 privacy_policy_url 指向它）
-SUPPORT.md              支持与报告渠道（listing 的 publisher.support 指向它）
+SUPPORT.md              支持与报告渠道（listing 的 publisher.support 指向本仓库的
+                        issue 列表，这份文档是那个页面的文字版）
+SECURITY.md             安全策略（支持版本、上报方式、脱敏红线、影响范围）
 docs/                   实测记录与调研笔记 + 演示视频
   media/                演示视频（完整版 3:27 / 精简版 1:39）与封面图
 ```
