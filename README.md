@@ -967,18 +967,21 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 
 | 字段 | 值 |
 | --- | --- |
-| Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`（main，含合并远端英文 README `6d73709`） |
-| Tag | `v0.6.1`（待推送） |
+| Commit | `3da4f256e48dada196e77fb399d68845c74f97ef`（main，v0.6.1） |
+| Tag | `v0.6.1`（已推送） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不含** `location`） |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | 验证 | card-host 全量回归 **9/9 PASS**（静态 **15** 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（2026-10-22）· v0.6.0 增量：rc.6 上新路径**回落行为**已实测（能力探测落盘 `{"clipboard":2,"settings":2}`，导出文案与 v0.5.21 一致）· 关于页「测试版」横幅已实机读文本确认渲染（2026-12-21） |
 | 往返无损 | 新增 0 / 改期 0 / 跳过 N（仍然成立） |
 | Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
-| Publisher key id | `OMA`（沿用 v0.4.1 起同一把，保持更新链连续） |
-| Release | `v0.6.1`（待发布 · **prerelease**，测试版） |
-| Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes（22 files） |
-| Zip sha256 | `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006`（远端下载实测一致 ✅） |
-| 提交 issue | v0.6.1 待提交 App Hub（沿用 v0.5.21 的 [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) 更新） |
+| Publisher key id | 无（v0.6.1 起走 GitHub 证明路线；v0.5.21 及以前用 `OMA`） |
+| Release | [`v0.6.1`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.1)（**prerelease**，测试版；含 `app.bundle.pack.json` 等 4 个资产） |
+| Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes（22 files） |
+| Zip sha256 | `1a93f945fa77134d84ebbb516571c5733b4a355217a2c3b06d2721e4e2c0fec1` |
+| Release pack SHA256 | `98f9d1f227ae74ea664aca746f311d1eff9a10cb9c093f396e9462397639a056`（`app.bundle.pack.json`，远端下载实测一致 ✅，与 `release-receipt.json` 相同） |
+| Attested manifest | `octosense-app-manifest.json`（带 `integrity.github`：`tag` / `commit` / `repository` / `workflow`）+ `requires: ["publisher-github-v1"]` |
+| 提交 issue | 已提交 App Hub：[#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234)（评论 id `7899181176`，issue 标题与 Version 字段已更新为 v0.6.1） |
+| 发布方身份 | **GitHub 证明（`publisher-github-v1` / ADR 0002）** —— 自 v0.6.1 起不再使用发布者密钥 |
 
 **`hub check` 已跑过**（2026-10-22）：
 

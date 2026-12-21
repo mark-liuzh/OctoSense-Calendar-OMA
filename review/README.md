@@ -39,7 +39,11 @@ App Hub 只接受**带 GitHub 证明的 Release**。本仓库用
 `app.bundle.pack.json` + `octosense-app-manifest.json` + `release-receipt.json`
 三个资产，由 GitHub 的 `actions/attest` 对精确清单做证明。
 
-⚠️ 本仓库的 v0.6.0 tag 在该工作流加入**之前**就已推送，
-所以该 tag 的 attested pack 是通过工作流的 `workflow_dispatch` 手动补跑的
-（工作流内已加 tag/commit 解析步骤，确保用 tag 指向的 commit 而非分支 commit）。
-后续版本推 tag 即会自动触发，无需手动干预。
+v0.6.1 的 attested pack 由该工作流在 tag 推送时**自动生成**
+（run `50710748410`，**success**）。
+
+⚠️ **v0.6.0 的 tag 在工作流加入之前就已推送**，跑出来的 attested pack 失败于
+`publisher-prepare`（该步骤拒绝对已签名清单做 prepare）。按 App Hub 官方规则
+「a correction needs a higher version and a new tag」，保留 `v0.6.0` 原样、发 `v0.6.1`。
+工作流因此也加了 `workflow_dispatch`（可对已存在的 tag 补跑，
+并确保用 tag 指向的 commit 而非 dispatch 所在分支的 commit）。

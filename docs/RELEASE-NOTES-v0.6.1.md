@@ -55,10 +55,14 @@ and a new tag」（`docs/SUBMITTING.md`）。⇒ 保留 `v0.6.0` 原样，发 `v
 
 | 项 | 值 |
 |---|---|
-| Commit | 待提交 |
-| Tag | `v0.6.1`（待推送） |
-| Release | 待发布（**prerelease**，符合「测试版」定位） |
-| Zip | `octosense-calendar-0.6.1-bundle.zip`（待生成） |
+| Commit | `3da4f256e48dada196e77fb399d68845c74f97ef`（main） |
+| Tag | `v0.6.1`（已推送） |
+| Release | https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.1 （**prerelease**，符合「测试版」定位） |
+| Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes（22 files） · sha256 `1a93f945fa77134d84ebbb516571c5733b4a355217a2c3b06d2721e4e2c0fec1` |
+| Release pack | `app.bundle.pack.json` · sha256 `98f9d1f227ae74ea664aca746f311d1eff9a10cb9c093f396e9462397639a056`（远端下载实测一致 ✅，与 `release-receipt.json` 相同） |
+| Attested manifest | `octosense-app-manifest.json` · 带 `integrity.github` + `requires: ["publisher-github-v1"]` |
+| Workflow run | https://github.com/mark-liuzh/OctoSense-Calendar-OMA/actions/runs/50710748410 （**success**） |
+| App Hub 提交 | [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) 评论 id `7899181176`（issue 标题与 Version 字段已更新为 v0.6.1） |
 | Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
 | 发布方身份 | **GitHub 证明（`publisher-github-v1`）** —— 自 v0.6.1 起**不再使用发布者密钥** |
 | Publisher key id | 无（旧版本 v0.5.21 及以前用 `OMA`，那条更新链不受影响） |

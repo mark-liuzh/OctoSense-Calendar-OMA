@@ -1067,18 +1067,21 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 
 | Field | Value |
 | --- | --- |
-| Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8` (main, includes the merged English README) |
+| Commit | `3da4f256e48dada196e77fb399d68845c74f97ef` (main, v0.6.1) |
 | Tag | `v0.6.1` (pending push) |
 | capabilities | `["storage", "net", "model", "mail"]` (**no** `location`) |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | Verification | card-host static gates **15/15** green · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (2026-10-22) · v0.6.0 increment: the fallback path on rc.6 was measured (capability probe persisted `{"clipboard":2,"settings":2}`, export copy identical to v0.5.21) · the About-page test-build banner was confirmed rendered by reading the live view tree (2026-12-21) |
 | Lossless round-trip | 0 added / 0 rescheduled / N skipped (still holds) |
 | Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
-| Publisher key id | `OMA` (the same key used since v0.4.1, preserving the update chain) |
+| Publisher key id | none (v0.6.1 uses the GitHub-attested route; v0.5.21 and earlier used `OMA`) |
 | Release | `v0.6.1` (pending · **prerelease**) |
-| Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes (22 files) |
-| Zip sha256 | `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006` (verified identical to the remote download) |
-| Submitted issue | pending — to be posted on [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) |
+| Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes (22 files) |
+| Zip sha256 | `1a93f945fa77134d84ebbb516571c5733b4a355217a2c3b06d2721e4e2c0fec1` |
+| Release pack SHA256 | `98f9d1f227ae74ea664aca746f311d1eff9a10cb9c093f396e9462397639a056` (`app.bundle.pack.json`; verified identical to the remote download and to `release-receipt.json`) |
+| Attested manifest | `octosense-app-manifest.json` (carries `integrity.github`: `tag` / `commit` / `repository` / `workflow`) plus `requires: ["publisher-github-v1"]` |
+| Submitted issue | posted on [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) (comment id `7899181176`; issue title and Version field updated to v0.6.1) |
+| Publisher identity | **GitHub attestation (`publisher-github-v1` / ADR 0002)** — no publisher key since v0.6.1 |
 
 **`hub check` has been run** (2026-12-21):
 
