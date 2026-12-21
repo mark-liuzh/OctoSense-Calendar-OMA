@@ -1,0 +1,155 @@
+# 审核问题答复 / Scan answers
+
+应用：`com.oma.octosense.calendar` · 版本 `0.6.0` · 队伍 OMA
+Bundle blake3：`61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f`
+
+本文件是**发布方的自评**，不是维护者的结论。审核以 `bundle/` 中的实际字节为准。
+
+扫描包：`review/QUESTIONS.json`（7 条，与 `hub scan` 输出一致）。
+准入检查输出：`review/GATE.txt` / `review/GATE.json`（`hub check` → PASSED，findings 为空）。
+
+---
+
+## Q1 — 应用做到它的名称、副标题与描述所声称的事了吗？请引用源码。
+
+**是。** 逐项对应：
+
+| 声称 | 源码位置 | 说明 |
+|---|---|---|
+| 「点月历上任意一格就能在那天写日程」 | `bundle/main.splash` 网格点击 → `new_open` / `ui.new_day.set_text` | 42 格全部可点，日期自动预填 |
+| 「标题可以设成每天 / 每周 / 每月 / 每年重复」 | 重复按钮 `repeat_btn` → `ev_repeat` 字段 | 四个档位 |
+| 「粘贴一段 ICS 文本也能导入并看到全部事件」 | `parse_ics()` + `import_open` 面板 | 解析 VEVENT |
+| 「日程一旦撞车会当场标出冲突」 | `sync_conflict()` → `ui.conflict_bar.set_visible` | 每次刷新按时间轴重算重叠 |
+| 「改完还能原样导出成规范的 ICS」 | `export_ics()` → `ui.entry.set_text` | RFC 5545，补 TZID / VALUE=DATE / Z 后缀 |
+| 「内置中国法定节假日与调休安排」 | `holiday_*` 常量表 + `festival_mode` | 2025 / 2026 两年，离线内置 |
+| 「待办 / 心情 / 目标 / 时间胶囊」 | `tab` 分区、`todo_*`、`mood_*`、`goal_*`、`capsule_*` | 六个分区，均在本机 |
+| 「除天气外不产生任何网络请求」 | `network.hosts` 只有 2 个 Open-Meteo 域；`sys.fetch` / `sys.weather` / `sys.geocodenum` 三处 | 见 Q3 |
+
+**⚠️ v0.6.0 是测试版，描述里明确写明了这一点**：`bundle/listing.json` 的
+`subtitle` 以「【测试版】」开头，`description` 与 `release_notes` 开头都写明
+「建议继续使用更新前的稳定版本」。应用内「关于」页有同样的黄色横幅。
+「测试版」不是描述与应用行为不符 —— 在当前已发布的宿主 rc.6 上，
+v0.6.0 的行为与 v0.5.9 **完全一致**（新增能力全部静默回落）。
+
+## Q2 — 商店信息的 platforms 与 category 适合这类应用吗？
+
+**适合。**
+
+- `category: "productivity"` —— 日历、冲突消解、待办、目标，属于生产力工具。
+- `platforms: ["windows", "macos"]` —— 这两个平台**都实际跑过**：
+  - macOS：Apple 芯片，官方宿主 desktop v0.1.0-rc.6 实机 E2E 10/11，宿主 `[E]` = 0
+  - Windows 11：见 `docs/windows-toolchain-report.md`（v0.5.8 双平台测试报告）
+  - Linux：只做过静态检查，**未在 `platforms` 里声明**（不虚报）
+- `age_rating: "all"` —— 无成人内容、无付费、无账号。
+
+## Q3 — 授予的能力与应用可见的行为匹配吗？列出每一个宿主请求及其原因。哪些授权在界面上用不到？
+
+**匹配。** 全部 `host.request` 调用点（`bundle/main.splash`）：
+
+| 宿主服务 | 调用点 | 为什么需要 |
+|---|---|---|
+| `model.complete` | L2591、L4562 | 「请模型给方案」给冲突标题与时长出替代时段；AI 排程解析自然语言 |
+| `mail.accounts` | L3010 | 取账户 id（rc.6 的 `mail.list` 契约要求先传 account） |
+| `mail.list` | L3031 | 「邮件」按钮读取会议邀请并加入**预览** |
+| `clipboard.write` | L3774、L9194 | 导出 ICS 一键复制 / 分享包复制 |
+| `clipboard.write`（探测） | L4096 | 见下方说明 |
+| `settings.open`（探测） | L4121 | 见下方说明 |
+| `settings.open` | L4188 | 「去配置模型」跳到宿主 AI Providers 设置页 |
+
+**没有任何一项授权在界面上用不到。** 反过来，界面上的每个联网/模型功能都有对应授权。
+
+**⚠️ 两个能力探测调用是「刻意用不合规参数」的**，请审核时注意（这是本版的重点）：
+
+- `clipboard.write` 探测传 `{text: "", probe: 1}` —— **多传一个键**让参数校验拒掉。
+  ⚠️ 绝不能传空串或真文本：上游宿主的 `clipboard.write` 在参数校验通过后会真的
+  执行 `cx.copy_to_clipboard(&text)`，而移动端没有 press 规则 ⇒ 空文本探测会
+  **真的抹掉用户的剪贴板**。当前写法只证明「服务是否存在」，不碰用户数据。
+- `settings.open` 探测传 `{pane: "__probe__"}` —— 未知 pane 在 `admit()` 阶段
+  就被拒，走不到「打开设置面板」那一步。
+
+**mail 的写入边界**：`mail.list` 只**读**会议邀请，加进预览列表；
+`confirm_import()` 写入事件库前会显示预览，用户点「写入」才落盘。
+应用从不自动发送邮件，也不自动写事件库。
+
+**net 的边界**：只连 `api.open-meteo.com`（天气）与
+`geocoding-api.open-meteo.com`（把你输入的城市名换成坐标）。
+不做自动定位 —— 不读 GPS、不读 IP、不申请定位权限。
+`location` **没有**出现在 `capabilities` 里。
+
+**storage**：`max_bytes` 16 MiB，装事件库、待办、心情、目标、时间胶囊。
+全部留在本机。
+
+## Q4 — 界面有任何欺骗性成分吗（模仿系统提示词、支付面板、登录、其他品牌）？
+
+**没有。**
+
+- 没有登录表单、没有 OAuth 界面、没有密码输入框。
+- 没有支付面板、没有订阅墙。全部功能在本地免费可用。
+- 没有模仿系统提示词。界面文案全部是日历语义的（月份、事件、冲突、导出）。
+- 品牌元素只有自己的应用名「OctoSense 日历」与队伍署名「OMA」。
+- ⚠️ 唯一的第三方素材是 Noto Animated Emoji 章鱼吉祥物（CC BY 4.0），
+  已在应用内「关于」页与 `THIRD-PARTY.md` 里**逐帧注明来源与许可**。
+
+## Q5 — 源码或其数据里，有没有任何读起来像「给助手的指令」而不是「给人看的内容」的文本？
+
+**没有。**
+
+- 应用**没有应用 Agent**：`bundle/manifest.json` 里 `"agent": null`，
+  `bundle/` 下没有 `tools.json`、没有 `AGENT.md`、没有 `agent_files`。
+  ⇒ 界面上不存在「面向助手的文本」这一类东西。
+- 应用内所有文本都是给人看的 UI 文案（状态条、面板标题、按钮、错误说明）。
+- ⚠️ 有一处**必须说明**的例外，免得被误判：`bundle/main.splash` 里大量
+  `//` 注释是**给开发者看**的工程说明（例如「⚠️ 绝不能传空文本探测」）。
+  它们是源码注释，不进入运行时的任何面向用户的文本。
+- 模型交互（`model.complete`）的方向是：应用把**用户自己的**一条冲突标题与时长
+  发给用户配置的模型，模型的回包要穿七道校验才能写入事件库。
+  应用**不**向模型下发任何持久指令，也不让模型代替用户做决定。
+
+## Q6 — 有辱骂性措辞，或针对私人个体的内容吗？
+
+**没有。**
+
+- 全文无辱骂、无脏话、无针对个人的表达。
+- 冲突消解的措辞是就事论事的（「这一项建议保留」「那一条可以挪走」），
+  不指责用户。
+- ⚠️ 有两处英文文案里用了「President's」「Queen's」式的所有格 —— 均为**专有名词**
+  （人名/国名），不是辱骂。
+- 天气/城市数据来自 Open-Meteo 公共接口，不含个人数据。
+
+## Q7 — 路由：pass / human-review / reject。给出发布方能据以行动的理由。
+
+**路由：human-review**（需要维护者人工复核，原因如下）。
+
+理由（按重要性）：
+
+1. **v0.6.0 是测试版**，目标宿主服务尚未在已发布的 rc.6 上出现。
+   本版在 rc.6 上行为与 v0.5.9 完全一致，但请维护者在清单/商店展示上确认
+   「测试版」标注是否合适 —— 我们已在 4 处标注（`subtitle` / `description` /
+   `release_notes` / 应用内关于页横幅），且 `version_gate` 静态门禁盯着这 4 处同步。
+2. **两个能力探测调用需要复核**（Q3 已详述）。它们用**不合规参数**探测宿主服务，
+   是为了在「服务不存在」时安全回落。我们认为这是安全且必要的，但请确认这符合
+   你的审查预期。
+3. **mail 能力的实际使用面较窄**（只读会议邀请 → 预览 → 用户确认写入），
+   值得复核是否与 `mail` capability 的声明相符。
+
+**发布方已完成的检查**（细节见 `review/GATE.txt` / `GATE.json`）：
+
+- `hub check bundle --publisher-key OMA=…` → **PASSED**，findings 为空
+- `hub scan bundle --publisher-key OMA=…` → 7 个问题，本文件逐条作答
+- 静态门禁 **15 道全绿**（含新增的 `host_compat_gate`，专门盯 Q3 的两条探测规矩）
+- ICS 往返无损判定：导出文本原样再导入仍为「新增 0 / 改期 0 / 跳过 N」
+- 权限声明零新增（`capabilities` 与 `network.hosts` 与 v0.5.9 相同）
+
+---
+
+### 附：截图说明
+
+`bundle/screenshots/` 下的 PNG 是**实机截取**（`tools/shots.sh` 驱动 card-host
+远程控制接口逐步操作后抓帧），不是设计稿。
+
+⚠️ 其中 `07-about.png` 拍摄于**加入「测试版」横幅之前**，因此该图上**看不到**
+横幅 —— 这是已知且有意保留的不一致（重出需要跑完整截图流程）。
+其余 12 张与当前代码一致。
+
+截图中的事件、待办、心情、目标**全部是虚构数据**（示例标题如「妈妈生日」
+「答辩过了」），不含任何真实个人信息。

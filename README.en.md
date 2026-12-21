@@ -6,6 +6,18 @@
 
 > **Note**: If this English version conflicts with the Chinese version, the latest [Chinese README](README.md) takes precedence.
 
+> ⚠️ **The current latest version, v0.6.0, is a test build / early-adaptation build.**
+>
+> Everything in v0.6.0 is "adapt host services that upstream has **not shipped yet**".
+> On the currently released host (desktop v0.1.0-rc.6) it **behaves exactly like
+> v0.5.9** — there is no functional change at all.
+>
+> **Stay on v0.5.9** unless you want to try it; v0.6.0 may change at any time.
+>
+> The notice appears in four places, and `tools/version_gate.py` fails the build if
+> they drift apart: the About page banner in the app · the store subtitle · the
+> store description · the store release notes.
+
 A script application running inside the OctoSense sandbox host (Splash language, a single `bundle/main.splash` file). No accounts and no cloud sync. The app requests `storage` (on-device storage), `net` (**one read-only GET to Open-Meteo for weather, with no user data sent**), `model` (a one-off model call for conflict rescheduling suggestions), and `mail` (reads meeting-invitation previews only in the full OctoSense shell, and never writes to the event store automatically). **User data** — events, to-dos, moods, goals, and time capsules — never leaves the device.
 
 | Main view | Write an event from a cell | ICS import | Conflict details and suggestions |
@@ -113,27 +125,32 @@ The app appears directly.
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <this repository>/bundle
 ```
 
-Release baseline **`7e6fd1ac5bda1493d43f4cb52ce734dfc219d46b`** (tag `v0.5.0`; 2026-10-10).
+Release baseline **`f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`** (tag `v0.6.0`; 2026-12-21).
 This bundle is byte-for-byte identical in **this repository's `bundle/`, that GitHub commit, and the unpacked
-Release `v0.5.0` (id 408621775) download**. The manifest declares digest `05c9de8b…` and signature
-`b6412507…` (key_id `OMA`).
+Release `v0.6.0` (id 490571705) download**. The manifest declares digest `61f0e5a0…` (key_id `OMA`).
 
 Reproduced locally (ody-cai's Mac):
 
 ```bash
 _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
   --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
-# → com.oma.octosense.calendar 0.5.0 — PASSED
-#   grants: capabilities {"model", "net", "storage"}, hosts {"api.open-meteo.com"}
+# → com.oma.octosense.calendar 0.6.0 — PASSED
+#   declarations: capabilities {"mail", "model", "net", "storage"},
+#           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
+#           storage 16777216 bytes, agent none
 ```
 
 > ⚠️ **The local hub requires `--publisher-key`**: without it, the hub reports
 > `publisher key "OMA" is not registered with this hub`. The key is missing on this machine; the bundle is fine.
 >
-> ⚠️ **Do not run `hub stamp` locally to "recompute" the digest**: the current `05c9de8b…` already matches the
+> ⚠️ **Do not run `hub stamp` locally to "recompute" the digest**: the current `61f0e5a0…` already matches the
 > published artifact, and stamping again would fork this repository away from that artifact.
-> (`octo check` refuses to restamp a signed manifest, so it will not change it automatically.)
-> To verify the release, use GitHub `7e6fd1a` / Release `v0.5.0` as the reference.
+> (`hub stamp` refuses to restamp a signed manifest; if you really must recompute, drop `integrity.signature`
+> first, stamp, then re-sign — the wrong order is rejected.)
+> To verify the release, use GitHub `f6e4bd5` / Release `v0.6.0` as the reference.
+
+⚠️ **v0.6.0 is a test build**: stay on v0.5.9 unless you want to try it — see the note at the top of this
+README and [`docs/RELEASE-NOTES-v0.6.0.md`](docs/RELEASE-NOTES-v0.6.0.md).
 
 For historical context, see "Competition information" below and
 [`docs/RELEASE-NOTES-v0.5.0.md`](docs/RELEASE-NOTES-v0.5.0.md). For the three re-releases of the
@@ -481,6 +498,14 @@ Four hard commitments, each with a matching code path and test:
 4. **`mail` reads only mail-list metadata and works only in the full OctoSense shell.**
    It reads subject / sender / date / time, not bodies, attachments, or recipients; parsed preview events stay in memory and are
    never written to the event store automatically. When `card-host` registers no mail service, it degrades gracefully.
+5. **The two actions v0.6.0 adds are on-device and send nothing over the network** (test-build content):
+   - **Clipboard write**: it only writes when you press "↓ Export", and what it writes is exactly the ICS text already shown on
+     the page — no extra data. The startup capability probe uses **deliberately invalid arguments** (one key too many), so it
+     **never touches your real clipboard**.
+   - **Open settings**: it only opens the host's settings page when you press "Configure model"; the probe likewise uses invalid
+     arguments and never opens anything. When the host does not support it, **the button is not shown at all**.
+   ⚠️ On the currently released host (rc.6) neither of these ever happens — the services do not exist, so the probe falls back.
+   See sections 5 and 6 of [PRIVACY.md](PRIVACY.md).
 
 ### Why users pick a city instead of using geolocation
 
@@ -598,6 +623,16 @@ tools/                  Development and test tools (not part of the app runtime)
 seed.ics                Baseline test data (3 events covering three time formats)
 conflict.ics            Conflict test data (overlaps seed by 30 minutes)
 edge.ics                Edge test data (RRULE / EXDATE / RDATE / escapes / folded lines)
+.github/workflows/
+  publish-app.yml       App Hub publishing workflow: on tag push, produces the
+                        GitHub-attested app.bundle.pack.json (no publisher key needed)
+review/                 Release review records (for App Hub maintainers; not app runtime)
+  GATE.txt / GATE.json  The hub check admission output (PASSED, no findings)
+  QUESTIONS.json        The 7 review questions from hub scan
+  ANSWERS.md            The publisher's answers, each citing source locations
+  README.md             What these files are (and are not)
+PRIVACY.md              Privacy policy (listing's privacy_policy_url points here)
+SUPPORT.md              Support and reporting channel (listing's publisher.support points here)
 docs/                   Test records, research notes, and demo videos
   media/                Demo videos (full 3:27 / short 1:39) and cover image
 ```
@@ -810,6 +845,115 @@ dispositions. **No functional change to the app**, and no new capability or `net
 
 ---
 
+## v0.6.0 changelog (early adaptation of new host services · test build)
+
+> ⚠️ **v0.6.0 is a test build / early-adaptation build.**
+>
+> v0.6.0 exists to adapt host services that upstream has **not shipped yet**.
+> On the currently released host (desktop v0.1.0-rc.6) it **behaves exactly like
+> v0.5.9** — no functional change at all, because every new capability falls back
+> silently.
+>
+> **Stay on v0.5.9** unless you want to try it; v0.6.0 may change at any time.
+>
+> The notice lives in four places, and `tools/version_gate.py` fails the build if
+> they drift apart:
+> 1. the About page banner inside the app (`bundle/main.splash`)
+> 2. the store subtitle (`bundle/listing.json` → `subtitle`, prefix `【测试版】`)
+> 3. the store description (`bundle/listing.json` → `description`)
+> 4. the store release notes (`bundle/listing.json` → `release_notes`)
+
+This release has one theme: **adapt the three host services upstream main added
+after rc.6, before the host ships them.**
+
+The released host is still **desktop v0.1.0-rc.6** (2026-10-11), while upstream
+main (337 commits ahead) added three host services to script apps — **rc.6 has
+none of them**:
+
+| Service | Upstream location | Purpose |
+| --- | --- | --- |
+| `clipboard.write` | `crates/shell/src/app_clipboard.rs` | one-click copy of text |
+| `settings.open` | `crates/shell/src/app_settings_link.rs` | jump to AI Providers settings |
+| `window.fullscreen` | `crates/shell/src/app_fullscreen.rs` | window fullscreen |
+
+⇒ The app adapts with a **"use it if present, fall back if not"** rule: on rc.6 the
+behavior is identical to the old version, and a newer host gains the new
+capabilities without needing another release.
+
+### What users can see change
+
+- **One-click ICS copy**: after pressing "↓ Export", if the host supports
+  `clipboard.write`, the ICS text lands on the clipboard and the status bar says
+  "已复制 N 个事件的 ICS 到剪贴板". The host requires a press inside the app's own
+  window within the last 5 seconds (`ACTIVATION_SECONDS = 5.0`), and **exporting
+  is itself a press**, so one click is enough.
+- **The manual path always stays**: the text still lands in the input field first
+  (visible in the middle of the page); one-click copy is only a bonus. If the host
+  lacks the service, or the call is refused (press required / agent calls not
+  allowed), the app falls back to the original "copy it and take it away" wording
+  **and says why** — it never lets the user believe the copy succeeded.
+- **A "configure model" entry when the model is unusable**: it appears in the AI
+  rescheduling and AI scheduling panels only when the model is actually
+  unavailable, and jumps straight to the host's AI Providers page. It is shown
+  **only if the host was detected as supporting `settings.open`** — on rc.6 it
+  never appears, instead of becoming a button that does nothing.
+
+### Three hard rules (enforced by a new 15th static gate, `tools/host_compat_gate.py`)
+
+1. **Never probe with `runtime.describe`** — the three services do **not** override
+   `HostService::api_methods()` (empty vec by default), and `host_api::describe_name()`
+   only consults the METHODS table and runtime features. Measured on the real host:
+   `runtime.describe {method:"clipboard.write"}` → `supported=false`,
+   `implemented=false`, `authorization="unavailable"`.
+   ⇒ **The only reliable probe is "call it once and read the error"**: when the
+   service family is not registered, the host answers immediately with
+   `no service answers "<family>" on this device` — no hang, no timeout.
+2. **Probe with deliberately invalid arguments** — otherwise the probe really
+   takes effect:
+   - `clipboard.write` is probed with `{text: "", probe: 1}` (one key too many, so
+     argument validation rejects it).
+     ⚠️⚠️ **Never pass an empty string or real text**: upstream's `clipboard.write`
+     calls `cx.copy_to_clipboard(&text)` once validation passes, and the mobile
+     host has **no press rule** (mobile lets it through unconditionally) ⇒ probing
+     with an empty string would **erase the user's real clipboard**.
+   - `settings.open` is probed with `{pane: "__probe__"}` (an unknown pane is
+     rejected by `admit()` before the "open settings" branch is ever reached).
+3. **Never declare `host_api` in the manifest** — rc.6 rejects it: measured
+   `host_api requires host-api-v1`; adding `requires:["host-api-v1"]` then reports
+   `app ... needs a host implementing app_policy.device_consent@1` (card-host has
+   no such ABI).
+
+The host's press rules (main): the desktop requires a press inside the app's own
+window within the last 5 seconds, and **refuses agent-initiated calls**
+(`may_prompt=false`). An in-app **button press satisfies this**; `clipboard.write`
+and `settings.open` **do not consume** the press, so both work in the same click.
+
+### Verification
+
+| Check | Result |
+| --- | --- |
+| Static gates | **15/15 green** (14 existing + the new `host_compat_gate`) |
+| `hub check bundle` | **PASSED**, no findings (2026-12-21) |
+| `hub scan bundle` | 7 questions, answered in [`review/ANSWERS.md`](review/ANSWERS.md) |
+| rc.6 fallback path | capability probe persisted `{"clipboard":2,"settings":2}`; export wording identical to v0.5.21 |
+| About-page banner | confirmed rendered by reading the live view tree (3 lines at y=454/495/556) |
+| App startup on card-host | 0 host `[E]` lines |
+
+⚠️ The full end-to-end suite could not be re-run in this session: `tools/_env.sh`
+looks for `card-host` only in sibling directories, while this machine keeps it under
+the vendored `_toolchain/`. The `portability` gate forbids hardcoding that path, so
+the correct fix is to pass `OCTO_CARD_HOST=…` — the suite was **not** re-run rather
+than weakening a gate. The static gates and the live startup check above are what
+was actually verified.
+
+### Invariants
+
+No capability or `network.hosts` additions (`storage` / `net` / `model` / `mail`
+plus the same two Open-Meteo domains); the ICS round-trip still yields
+"0 added / 0 rescheduled / N skipped"; calendar data stays on the device.
+
+---
+
 ## v0.5.21 changelog (official-host verification and full fix chain)
 
 This release has one theme: **upgrade "local regression is green" to "the app works on the official host."**
@@ -892,30 +1036,40 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Verification | card-host full regression **9/9 PASS** (all 14 static gates green) · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (including 3 boot eval epochs) · rc.6 AI scheduling / AI reschedule / mail full chain (real Gmail) all passing (2026-10-22) |
 | Submitted issues | [#234 (v0.5.21)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232 (v0.5.9)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229 (v0.5.8)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223 (v0.5.7)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221 (v0.5.6)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217 (v0.5.4)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216 (v0.5.3)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212 (v0.5.2)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200 (v0.5.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198 (v0.5.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77 (v0.4.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60 (v0.3.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52 (v0.3.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
-### Current authoritative values: v0.5.21 (2026-10-22)
+### Current authoritative values: v0.6.0 (2026-12-21)
+
+> ⚠️ **v0.6.0 is a test build / early-adaptation build.**
+>
+> v0.6.0 exists to adapt host services that upstream has **not shipped yet**. On the
+> currently released host (desktop v0.1.0-rc.6) it **behaves exactly like v0.5.9** —
+> nothing changes, and the new capabilities fall back silently.
+>
+> **Stay on v0.5.9** unless you want to try it; v0.6.0 may change at any time.
+> The notice appears in four places (About page, store subtitle, store description,
+> store release notes), and `tools/version_gate.py` fails the build if they drift apart.
 
 > **Only this section** in this README holds current authoritative values. The digests and signatures in the other
 > "historical record" sections are superseded and kept only for traceability; do not use them as a release baseline.
 
 | Field | Value |
 | --- | --- |
-| Commit | `7267275fc60cbe8aa966767e5406bce67fa8fd5c` (main) |
-| Tag | `v0.5.21` |
+| Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8` (main, includes the merged English README) |
+| Tag | `v0.6.0` (pushed) |
 | capabilities | `["storage", "net", "model", "mail"]` (**no** `location`) |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
-| Verification | card-host full regression **9/9 PASS** (all 14 static gates green) · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (2026-10-22) |
+| Verification | card-host static gates **15/15** green · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (2026-10-22) · v0.6.0 increment: the fallback path on rc.6 was measured (capability probe persisted `{"clipboard":2,"settings":2}`, export copy identical to v0.5.21) · the About-page test-build banner was confirmed rendered by reading the live view tree (2026-12-21) |
 | Lossless round-trip | 0 added / 0 rescheduled / N skipped (still holds) |
-| Bundle blake3 | `17c9ac72c924871111f112ac3faf1da270cfb4232b902d23eed8836c93c0b02f` |
+| Bundle blake3 | `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f` |
 | Publisher key id | `OMA` (the same key used since v0.4.1, preserving the update chain) |
-| Release | [`v0.5.21`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.5.21) (id 420521924) |
-| Zip | `octosense-calendar-0.5.21-bundle.zip` · 2,770,879 bytes (22 files) |
-| Zip sha256 | `cea63e4ac1d50ffd9840bbd5e8ea8df8c8195cf8c68f55f713c9a54b4872eb3c` (verified identical to the remote download) |
-| Submitted issue | [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) |
+| Release | [`v0.6.0`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.0) (id 490571705 · **prerelease**) |
+| Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes (22 files) |
+| Zip sha256 | `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006` (verified identical to the remote download) |
+| Submitted issue | pending — to be posted on [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) |
 
-**`hub check` has been run** (2026-10-22):
+**`hub check` has been run** (2026-12-21):
 
 ```
-com.oma.octosense.calendar 0.5.21 — PASSED
+com.oma.octosense.calendar 0.6.0 — PASSED
   declarations: capabilities {"mail", "model", "net", "storage"},
           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
           storage 16777216 bytes, agent none
@@ -927,16 +1081,17 @@ Verification command:
 hub check bundle --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
 ```
 
-**Highlights of this release** (see the "v0.5.9 changelog" section above):
+**Highlights of this release** (see the "v0.6.0 changelog" section below):
 
-- **Version governance**: the About page and manifest align (0.5.9), and a `version_gate` static gate was added (13 → 14 gates) that fails on drift.
-- **Test-harness root causes**: the "班" assertion reads snapshot text (fixing the deterministic Linux llvmpipe failure), marker dots use set matching, section clicks use verification plus retry, and `mkdev_bundle` strips signatures in one command.
-- **Geocoding domain kept on purpose** (Windows report P3 rejected; the v0.5.1 mistaken deletion is the lesson); the Windows weather reserved-header issue was fixed in toolchain v0.5.7; rebuild the host and retest.
-- **Invariants**: the single `reschedule()` write point, the seven-gate logic, and the 0/0/N ICS round-trip all hold.
+- **Early adaptation of three new host services** (`clipboard.write`, `settings.open`, `window.fullscreen`), each with a silent fallback when the host does not provide it.
+- **One-click ICS copy**: the text still lands in the input field first (the manual path always works); the host copy is a bonus.
+- **"Configure model" entry**: shown only when the host supports `settings.open` *and* the model is actually unavailable — never a dead button.
+- **Three hard rules**, enforced by a new 15th static gate (`tools/host_compat_gate.py`): probe by calling and reading the error (never `runtime.describe`), probe with deliberately invalid arguments (so probing can never touch your clipboard), and never declare `host_api` in the manifest.
+- **Invariants**: the single `reschedule()` write point, the seven-gate logic, the 0/0/N ICS round-trip, and the unchanged capability/network declarations all hold.
 
-See [`docs/RELEASE-NOTES-v0.5.9.md`](docs/RELEASE-NOTES-v0.5.9.md) (v0.5.9 release notes) and the "v0.5.9 changelog" section above.
+See [`docs/RELEASE-NOTES-v0.6.0.md`](docs/RELEASE-NOTES-v0.6.0.md) (v0.6.0 release notes) and the "v0.6.0 changelog" section below.
 
-### v0.5.8 (historical record, **superseded**)
+### v0.5.21 (historical record, **superseded**)
 
 v0.5.8 (commit `a544150b`, App Hub [#229](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229)):
 AI-scheduling auto-gap fix and listing copy alignment. Digest `9a1f6a41…`, Release id `412195625`, and

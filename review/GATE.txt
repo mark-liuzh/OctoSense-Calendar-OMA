@@ -1,0 +1,2 @@
+com.oma.octosense.calendar 0.6.0 — PASSED
+  declarations: capabilities {"mail", "model", "net", "storage"}, hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"}, storage 16777216 bytes, agent none

@@ -4,6 +4,16 @@
 
 > **在月历上点一天直接写日程（生日可设每年重复）；粘贴一段 ICS，看清冲突，改完无损导出。**
 
+> ⚠️ **当前最新版本 v0.6.0 是「测试版 / 提前适配版」。**
+>
+> v0.6.0 的全部内容是「提前适配上游宿主**尚未发布**的新服务」。在当前已发布的宿主
+> （desktop v0.1.0-rc.6）上，它**行为与 v0.5.9 完全一致**，没有任何功能性变化。
+>
+> **建议继续使用 v0.5.9**；v0.6.0 仅供尝鲜与反馈，随时可能调整。
+>
+> 提示出现在 4 处，并由 `tools/version_gate.py` 静态门禁盯着同步（漏一处即红）：
+> 应用内「关于」页横幅 · 商店列表页副标题 · 商店详情页描述 · 商店文案更新说明。
+
 运行在 OctoSense 隔离宿主里的脚本应用（Splash 语言，`bundle/main.splash` 一个文件）。
 没有账户、没有云同步。申请 `storage`（本机存储）+ `net`（**仅 Open-Meteo 天气一项只读 GET**，不传任何用户数据）+ `model`（一次性的模型调用，用于给冲突改期建议）+ `mail`（仅在完整 OctoSense shell 中读取会议邀请预览，不自动写入事件库）——日程、待办、心情、目标、时间胶囊等**用户数据**不出这台设备。
 
@@ -114,26 +124,32 @@ card-host --bundle bundle --app-data /tmp/octo-data --allow-unsigned --stamp
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <此仓库>/bundle
 ```
 
-发布基准 **`7e6fd1ac5bda1493d43f4cb52ce734dfc219d46b`**（tag `v0.5.0`；2026-10-10）。
-这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.5.0`（id 408621775）下载件解包三处逐字节一致**，
-manifest 声明的 digest 是 `05c9de8b…` / signature `b6412507…`（key_id `OMA`）。
+发布基准 **`f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`**（tag `v0.6.0`；2026-12-21）。
+这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.6.0`（id 490571705）下载件解包三处逐字节一致**，
+manifest 声明的 digest 是 `61f0e5a0…`（key_id `OMA`）。
 
 本机（ody-cai Mac）复现：
 
 ```bash
 _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
   --publisher-key OMA=46b11cc186e7a8ea8688c9d5a246caeaa27e6e0c8ba2986547d7511c0b872380
-# → com.oma.octosense.calendar 0.5.0 — PASSED
-#   grants: capabilities {"model", "net", "storage"}, hosts {"api.open-meteo.com"}
+# → com.oma.octosense.calendar 0.6.0 — PASSED
+#   declarations: capabilities {"mail", "model", "net", "storage"},
+#           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
+#           storage 16777216 bytes, agent none
 ```
 
 > ⚠️ **本机 hub 必须带 `--publisher-key`**：不带时会报
 > `publisher key "OMA" is not registered with this hub`，这是本机没装公钥造成的，不是 bundle 问题。
 >
-> ⚠️ **不要在本机显式跑 `hub stamp` 去「重算」digest**：当前 `05c9de8b…` 已与远端发布件一致，
+> ⚠️ **不要在本机显式跑 `hub stamp` 去「重算」digest**：当前 `61f0e5a0…` 已与远端发布件一致，
 > 再 stamp 会让本仓库与已发布件分叉。
-> （`octo check` 对已签名 manifest 会拒绝重戳，不会自动改。）
-> 复核发布件请以 GitHub `7e6fd1a` / Release `v0.5.0` 为准。
+> （`hub stamp` 对已签名 manifest 会拒绝重戳；确需重算时先去掉 `integrity.signature`，
+> stamp 完再重新签名 —— 顺序反了会被拒。）
+> 复核发布件请以 GitHub `f6e4bd5` / Release `v0.6.0` 为准。
+
+⚠️ **v0.6.0 是测试版**：建议继续用 v0.5.9，理由见本文开头与
+[`docs/RELEASE-NOTES-v0.6.0.md`](docs/RELEASE-NOTES-v0.6.0.md)。
 
 历史背景见下方「参赛信息」与 [`docs/RELEASE-NOTES-v0.5.0.md`](docs/RELEASE-NOTES-v0.5.0.md)；
 初赛版本（v0.4.1）的三次重发布考据见 [`docs/RELEASE-NOTES-v0.4.1.md`](docs/RELEASE-NOTES-v0.4.1.md)「⚠️ 准入检查」一节。
@@ -475,6 +491,14 @@ makepad/platform/src/script/res.rs:574             平台自己设了一个「�
 4. **`mail` 只读邮件列表元数据，且只在完整 OctoSense shell 中可用。**
    读取主题/发件人/日期/时间，不读正文、附件、收件人；解析出的预览事件只进内存，
    不会自动写入事件库。`card-host` 未注册 mail 服务时友好降级。
+5. **v0.6.0 新增的两个动作都是「本机」的，不发网络**（测试版内容）：
+   - **剪贴板写入**：只有你点「↓ 导出」时才真的写入，写入的就是页面上已显示的那份
+     ICS 文本，不含任何额外数据。启动时的能力探测**用不合规参数**（多传一个键），
+     **不会真的碰你的剪贴板**。
+   - **跳转设置页**：只有你点「去配置模型」时才打开宿主设置页；探测同样用不合规
+     参数，不会真的打开任何界面。宿主不支持时**该按钮根本不显示**。
+   ⚠️ 在当前已发布的宿主（rc.6）上，这两个动作**根本不会发生** —— 服务不存在，
+   探测即回落。详见 [PRIVACY.md](PRIVACY.md) 第五、六节。
 
 ### 天气为什么是「选城市」而不是「自动定位」
 
@@ -593,6 +617,16 @@ tools/                  开发与实测工具（不属于应用运行时）
 seed.ics                基线测试数据（3 个事件，覆盖三种时间写法）
 conflict.ics            冲突测试数据（与 seed 重叠 30 分钟）
 edge.ics                边界测试数据（RRULE / EXDATE / RDATE / 转义 / 折行）
+.github/workflows/
+  publish-app.yml       App Hub 发布工作流：推 tag 时生成带 GitHub 证明的
+                        app.bundle.pack.json（无需发布者密钥）
+review/                 发布审核记录（给 App Hub 维护者复核，非应用运行时）
+  GATE.txt / GATE.json  hub check 的准入检查输出（PASSED，findings 为空）
+  QUESTIONS.json        hub scan 的 7 个审核问题
+  ANSWERS.md            发布方逐条答复（每条引用源码位置）
+  README.md             这些文件的性质说明
+PRIVACY.md              隐私说明（listing 的 privacy_policy_url 指向它）
+SUPPORT.md              支持与报告渠道（listing 的 publisher.support 指向它）
 docs/                   实测记录与调研笔记 + 演示视频
   media/                演示视频（完整版 3:27 / 精简版 1:39）与封面图
 ```
