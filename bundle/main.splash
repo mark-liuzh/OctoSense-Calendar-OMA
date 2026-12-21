@@ -12105,7 +12105,7 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
                 RoundedView{width: Fill height: Fit flow: Down spacing: 3 draw_bg +: {color: c_card}
                     Label{text: "OctoSense 日历" draw_text.color: c_ink draw_text.text_style: theme.font_bold{font_size: 15}}
                     Label{width: Fill text: "队伍 OMA · ody-cai / mark-liuzh" draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 12}}
-                    Label{width: Fill text: "版本 0.6.0 · Apache-2.0" draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
+                    Label{width: Fill text: "版本 0.6.1 · Apache-2.0" draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
                 }
             }
             Hr{draw_bg +: {color: c_line border_size: 0.0 height: 1.0}}
@@ -12117,7 +12117,7 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
             //   Fit 会自己撑开，不会裁。
             RoundedView{width: Fill height: Fit flow: Down spacing: 4
                 draw_bg +: {color: c_warn_s border_radius: 8.0 border_size: 1.0 border_color: c_warn}}
-                Label{width: Fill text: "测试版 v0.6.0（提前适配版）"
+                Label{width: Fill text: "测试版 v0.6.1（提前适配版）"
                     draw_text.color: c_warn draw_text.text_style: theme.font_bold{font_size: 12}}
                 Label{width: Fill text: "本版是为了提前适配更新版宿主而发的测试版，功能与行为在当前宿主上与旧版一致。"
                     draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 11}}

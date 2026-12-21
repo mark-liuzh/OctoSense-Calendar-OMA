@@ -1,7 +1,7 @@
 # 审核问题答复 / Scan answers
 
 应用：`com.oma.octosense.calendar` · 版本 `0.6.0` · 队伍 OMA
-Bundle blake3：`61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f`
+Bundle blake3：`216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81`
 
 ⚠️ **发布方身份说明（ADR 0002 / `publisher-github-v1`）**：本应用的发布证明由
 **GitHub Actions 对精确清单做 attestation** 提供，**不再使用发布者密钥**。

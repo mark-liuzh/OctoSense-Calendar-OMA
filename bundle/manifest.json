@@ -12,7 +12,7 @@
   },
   "id": "com.oma.octosense.calendar",
   "integrity": {
-    "bundle_blake3": "61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f"
+    "bundle_blake3": "216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81"
   },
   "name": "OctoSense 日历",
   "network": {
@@ -25,5 +25,5 @@
   "storage": {
     "max_bytes": null
   },
-  "version": "0.6.0"
+  "version": "0.6.1"
 }

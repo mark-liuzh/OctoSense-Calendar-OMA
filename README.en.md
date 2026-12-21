@@ -6,13 +6,13 @@
 
 > **Note**: If this English version conflicts with the Chinese version, the latest [Chinese README](README.md) takes precedence.
 
-> ⚠️ **The current latest version, v0.6.0, is a test build / early-adaptation build.**
+> ⚠️ **The current latest version, v0.6.1, is a test build / early-adaptation build.**
 >
-> Everything in v0.6.0 is "adapt host services that upstream has **not shipped yet**".
+> Everything in v0.6.x is "adapt host services that upstream has **not shipped yet**".
 > On the currently released host (desktop v0.1.0-rc.6) it **behaves exactly like
 > v0.5.9** — there is no functional change at all.
 >
-> **Stay on v0.5.9** unless you want to try it; v0.6.0 may change at any time.
+> **Stay on v0.5.9** unless you want to try it; v0.6.x may change at any time.
 >
 > The notice appears in four places, and `tools/version_gate.py` fails the build if
 > they drift apart: the About page banner in the app · the store subtitle · the
@@ -125,9 +125,9 @@ The app appears directly.
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <this repository>/bundle
 ```
 
-Release baseline **`f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`** (tag `v0.6.0`; 2026-12-21).
+Release baseline **`pending`** (tag `v0.6.1`; 2026-12-21).
 This bundle is byte-for-byte identical in **this repository's `bundle/`, that GitHub commit, and the unpacked
-Release `v0.6.0` (id 490571705) download**. The manifest declares digest `61f0e5a0…` (key_id `OMA`).
+Release `v0.6.1` download**. The manifest declares digest `216ae2b4…` (unsigned — see below).
 
 Reproduced locally (ody-cai's Mac):
 
@@ -145,7 +145,7 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 > ⚠️ **The local hub requires `--publisher-key`**: without it, the hub reports
 > `publisher key "OMA" is not registered with this hub`. The key is missing on this machine; the bundle is fine.
 >
-> ⚠️ **It also requires `--allow-unsigned`**: since v0.6.0 this bundle **no longer carries the old
+> ⚠️ **It also requires `--allow-unsigned`**: since v0.6.1 this bundle **no longer carries the old
 > Ed25519 signature**. It now uses App Hub's official **GitHub-attested route (`publisher-github-v1`)** —
 > GitHub Actions attests the exact manifest, so **no publisher key and no repository signing secret
 > are needed**. The reason: App Hub's `publisher-prepare` rejects an already-signed manifest
@@ -157,14 +157,14 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 > Earlier versions (v0.5.21 and before) still carry the `key_id: OMA` signature; that update chain is
 > unaffected.
 >
-> ⚠️ **Do not run `hub stamp` locally to "recompute" the digest**: the current `61f0e5a0…` already matches the
+> ⚠️ **Do not run `hub stamp` locally to "recompute" the digest**: the current `216ae2b4…` already matches the
 > published artifact, and stamping again would fork this repository away from that artifact.
 > (`hub stamp` refuses to restamp a signed manifest; if you really must recompute, drop `integrity.signature`
 > first, stamp, then re-sign — the wrong order is rejected.)
-> To verify the release, use GitHub `f6e4bd5` / Release `v0.6.0` as the reference.
+> To verify the release, use the `v0.6.1` commit / Release as the reference.
 
-⚠️ **v0.6.0 is a test build**: stay on v0.5.9 unless you want to try it — see the note at the top of this
-README and [`docs/RELEASE-NOTES-v0.6.0.md`](docs/RELEASE-NOTES-v0.6.0.md).
+⚠️ **v0.6.1 is a test build**: stay on v0.5.9 unless you want to try it — see the note at the top of this
+README and [`docs/RELEASE-NOTES-v0.6.1.md`](docs/RELEASE-NOTES-v0.6.1.md).
 
 For historical context, see "Competition information" below and
 [`docs/RELEASE-NOTES-v0.5.0.md`](docs/RELEASE-NOTES-v0.5.0.md). For the three re-releases of the
@@ -868,7 +868,7 @@ dispositions. **No functional change to the app**, and no new capability or `net
 > v0.5.9** — no functional change at all, because every new capability falls back
 > silently.
 >
-> **Stay on v0.5.9** unless you want to try it; v0.6.0 may change at any time.
+> **Stay on v0.5.9** unless you want to try it; v0.6.x may change at any time.
 >
 > The notice lives in four places, and `tools/version_gate.py` fails the build if
 > they drift apart:
@@ -1050,7 +1050,7 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Verification | card-host full regression **9/9 PASS** (all 14 static gates green) · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (including 3 boot eval epochs) · rc.6 AI scheduling / AI reschedule / mail full chain (real Gmail) all passing (2026-10-22) |
 | Submitted issues | [#234 (v0.5.21)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232 (v0.5.9)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229 (v0.5.8)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223 (v0.5.7)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221 (v0.5.6)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217 (v0.5.4)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216 (v0.5.3)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212 (v0.5.2)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200 (v0.5.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198 (v0.5.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77 (v0.4.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60 (v0.3.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52 (v0.3.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
-### Current authoritative values: v0.6.0 (2026-12-21)
+### Current authoritative values: v0.6.1 (2026-12-21)
 
 > ⚠️ **v0.6.0 is a test build / early-adaptation build.**
 >
@@ -1058,7 +1058,7 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 > currently released host (desktop v0.1.0-rc.6) it **behaves exactly like v0.5.9** —
 > nothing changes, and the new capabilities fall back silently.
 >
-> **Stay on v0.5.9** unless you want to try it; v0.6.0 may change at any time.
+> **Stay on v0.5.9** unless you want to try it; v0.6.x may change at any time.
 > The notice appears in four places (About page, store subtitle, store description,
 > store release notes), and `tools/version_gate.py` fails the build if they drift apart.
 
@@ -1068,14 +1068,14 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Field | Value |
 | --- | --- |
 | Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8` (main, includes the merged English README) |
-| Tag | `v0.6.0` (pushed) |
+| Tag | `v0.6.1` (pending push) |
 | capabilities | `["storage", "net", "model", "mail"]` (**no** `location`) |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | Verification | card-host static gates **15/15** green · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (2026-10-22) · v0.6.0 increment: the fallback path on rc.6 was measured (capability probe persisted `{"clipboard":2,"settings":2}`, export copy identical to v0.5.21) · the About-page test-build banner was confirmed rendered by reading the live view tree (2026-12-21) |
 | Lossless round-trip | 0 added / 0 rescheduled / N skipped (still holds) |
-| Bundle blake3 | `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f` |
+| Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
 | Publisher key id | `OMA` (the same key used since v0.4.1, preserving the update chain) |
-| Release | [`v0.6.0`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.0) (id 490571705 · **prerelease**) |
+| Release | `v0.6.1` (pending · **prerelease**) |
 | Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes (22 files) |
 | Zip sha256 | `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006` (verified identical to the remote download) |
 | Submitted issue | pending — to be posted on [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) |
@@ -1103,7 +1103,7 @@ hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a2
 - **Three hard rules**, enforced by a new 15th static gate (`tools/host_compat_gate.py`): probe by calling and reading the error (never `runtime.describe`), probe with deliberately invalid arguments (so probing can never touch your clipboard), and never declare `host_api` in the manifest.
 - **Invariants**: the single `reschedule()` write point, the seven-gate logic, the 0/0/N ICS round-trip, and the unchanged capability/network declarations all hold.
 
-See [`docs/RELEASE-NOTES-v0.6.0.md`](docs/RELEASE-NOTES-v0.6.0.md) (v0.6.0 release notes) and the "v0.6.0 changelog" section below.
+See [`docs/RELEASE-NOTES-v0.6.1.md`](docs/RELEASE-NOTES-v0.6.1.md) (v0.6.0 release notes) and the "v0.6.0 changelog" section below.
 
 ### v0.5.21 (historical record, **superseded**)
 

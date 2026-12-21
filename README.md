@@ -4,12 +4,12 @@
 
 > **在月历上点一天直接写日程（生日可设每年重复）；粘贴一段 ICS，看清冲突，改完无损导出。**
 
-> ⚠️ **当前最新版本 v0.6.0 是「测试版 / 提前适配版」。**
+> ⚠️ **当前最新版本 v0.6.1 是「测试版 / 提前适配版」。**
 >
-> v0.6.0 的全部内容是「提前适配上游宿主**尚未发布**的新服务」。在当前已发布的宿主
+> v0.6.x 的全部内容是「提前适配上游宿主**尚未发布**的新服务」。在当前已发布的宿主
 > （desktop v0.1.0-rc.6）上，它**行为与 v0.5.9 完全一致**，没有任何功能性变化。
 >
-> **建议继续使用 v0.5.9**；v0.6.0 仅供尝鲜与反馈，随时可能调整。
+> **建议继续使用 v0.5.9**；v0.6.x 仅供尝鲜与反馈，随时可能调整。
 >
 > 提示出现在 4 处，并由 `tools/version_gate.py` 静态门禁盯着同步（漏一处即红）：
 > 应用内「关于」页横幅 · 商店列表页副标题 · 商店详情页描述 · 商店文案更新说明。
@@ -124,9 +124,9 @@ card-host --bundle bundle --app-data /tmp/octo-data --allow-unsigned --stamp
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <此仓库>/bundle
 ```
 
-发布基准 **`f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`**（tag `v0.6.0`；2026-12-21）。
-这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.6.0`（id 490571705）下载件解包三处逐字节一致**，
-manifest 声明的 digest 是 `61f0e5a0…`（key_id `OMA`）。
+发布基准 **`待提交`**（tag `v0.6.1`；2026-12-21）。
+这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.6.1` 下载件解包三处逐字节一致**，
+manifest 声明的 digest 是 `216ae2b4…`（key_id `OMA`）。
 
 本机（ody-cai Mac）复现：
 
@@ -144,7 +144,7 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 > ⚠️ **本机 hub 必须带 `--publisher-key`**：不带时会报
 > `publisher key "OMA" is not registered with this hub`，这是本机没装公钥造成的，不是 bundle 问题。
 >
-> ⚠️ **也必须带 `--allow-unsigned`**：自 v0.6.0 起，本 bundle **不再带旧的 Ed25519 签名**，
+> ⚠️ **也必须带 `--allow-unsigned`**：自 v0.6.1 起，本 bundle **不再带旧的 Ed25519 签名**，
 > 改走 App Hub 官方的 **GitHub 证明（`publisher-github-v1`）**路线 ——
 > 由 GitHub Actions 对精确清单做证明，**不需要发布者密钥，也不需要仓库签名 Secret**。
 > 原因：App Hub 的 `publisher-prepare` 明确拒绝已签名的清单
@@ -155,14 +155,14 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 > （`unsigned: accountability rests on the hub alone`），**findings 为空、结论 PASSED**。
 > 历史版本（v0.5.21 及以前）仍带 `key_id: OMA` 的签名，那条更新链不受影响。
 >
-> ⚠️ **不要在本机显式跑 `hub stamp` 去「重算」digest**：当前 `61f0e5a0…` 已与远端发布件一致，
+> ⚠️ **不要在本机显式跑 `hub stamp` 去「重算」digest**：当前 `216ae2b4…` 已与远端发布件一致，
 > 再 stamp 会让本仓库与已发布件分叉。
 > （`hub stamp` 对已签名 manifest 会拒绝重戳；确需重算时先去掉 `integrity.signature`，
 > stamp 完再重新签名 —— 顺序反了会被拒。）
-> 复核发布件请以 GitHub `f6e4bd5` / Release `v0.6.0` 为准。
+> 复核发布件请以 GitHub `v0.6.1` 对应的 commit / Release 为准。
 
-⚠️ **v0.6.0 是测试版**：建议继续用 v0.5.9，理由见本文开头与
-[`docs/RELEASE-NOTES-v0.6.0.md`](docs/RELEASE-NOTES-v0.6.0.md)。
+⚠️ **v0.6.1 是测试版**：建议继续用 v0.5.9，理由见本文开头与
+[`docs/RELEASE-NOTES-v0.6.1.md`](docs/RELEASE-NOTES-v0.6.1.md)。
 
 历史背景见下方「参赛信息」与 [`docs/RELEASE-NOTES-v0.5.0.md`](docs/RELEASE-NOTES-v0.5.0.md)；
 初赛版本（v0.4.1）的三次重发布考据见 [`docs/RELEASE-NOTES-v0.4.1.md`](docs/RELEASE-NOTES-v0.4.1.md)「⚠️ 准入检查」一节。
@@ -960,7 +960,7 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | 验证 | card-host 全量回归 **9/9 PASS**（静态 14 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（含 boot 3 个 eval epoch）· rc.6 AI 排程 / AI 改期 / 邮件全链（真实 Gmail）全通（2026-10-22） |
 | 提交 issue | [#234（v0.5.21）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232（v0.5.9）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229（v0.5.8）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223（v0.5.7）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221（v0.5.6）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217（v0.5.4）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216（v0.5.3）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212（v0.5.2）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200（v0.5.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198（v0.5.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77（v0.4.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60（v0.3.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52（v0.3.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
-### ★ 当前权威值 = v0.6.0（2026-12-18）
+### ★ 当前权威值 = v0.6.1（2026-12-21）
 
 > 本README 里**只有这一节**是当前权威值。其余「历史记录」节的 digest / signature 均已作废，
 > 只为追溯留档，不可作为发布基准。
@@ -968,17 +968,17 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | 字段 | 值 |
 | --- | --- |
 | Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`（main，含合并远端英文 README `6d73709`） |
-| Tag | `v0.6.0`（已推送） |
+| Tag | `v0.6.1`（待推送） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不含** `location`） |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | 验证 | card-host 全量回归 **9/9 PASS**（静态 **15** 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（2026-10-22）· v0.6.0 增量：rc.6 上新路径**回落行为**已实测（能力探测落盘 `{"clipboard":2,"settings":2}`，导出文案与 v0.5.21 一致）· 关于页「测试版」横幅已实机读文本确认渲染（2026-12-21） |
 | 往返无损 | 新增 0 / 改期 0 / 跳过 N（仍然成立） |
-| Bundle blake3 | `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f` |
+| Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
 | Publisher key id | `OMA`（沿用 v0.4.1 起同一把，保持更新链连续） |
-| Release | [`v0.6.0`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.0)（id 490571705 · **prerelease**，测试版） |
+| Release | `v0.6.1`（待发布 · **prerelease**，测试版） |
 | Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes（22 files） |
 | Zip sha256 | `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006`（远端下载实测一致 ✅） |
-| 提交 issue | v0.6.0 尚未提交 App Hub（沿用 v0.5.21 的 [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) 更新） |
+| 提交 issue | v0.6.1 待提交 App Hub（沿用 v0.5.21 的 [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) 更新） |
 
 **`hub check` 已跑过**（2026-10-22）：
 

@@ -14,7 +14,7 @@
 - **`ANSWERS.md` 是发布方的自评，不是维护者的结论。** 审核以 `bundle/` 中的
   实际字节为准。
 - `GATE.txt` / `GATE.json` 验证的是**当前仓库里这一份** bundle，
-  摘要 `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f`。
+  摘要 `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81`。
   它**不**代表 App Hub 目录已收录该版本 —— 目录收录是维护者的独立决定。
 - 完整的扫描包（含 bundle 全量快照，681 KB）**不进 git**，
   放在被忽略的 `build/scan-packet-v0.6.0.json`，按 App Flow 的惯例
@@ -22,7 +22,7 @@
 
 ## 本版的特别之处
 
-v0.6.0 是**测试版 / 提前适配版**，详见 `../docs/RELEASE-NOTES-v0.6.0.md`。
+v0.6.0 是**测试版 / 提前适配版**，详见 `../docs/RELEASE-NOTES-v0.6.1.md`。
 「测试版」标注落在 4 处，并由 `tools/version_gate.py` 静态门禁盯着同步：
 
 1. 应用内「关于」页黄色横幅（`bundle/main.splash`）

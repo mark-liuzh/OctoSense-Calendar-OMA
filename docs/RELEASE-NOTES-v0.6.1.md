@@ -1,33 +1,66 @@
-# OctoSense 日历 v0.6.0 发布说明
+# OctoSense 日历 v0.6.1 发布说明
 
 > ⚠️ **本版是「测试版 / 提前适配版」** —— 发版时必须向用户讲清楚这一点。
 >
-> - **为什么发测试版**：v0.6.0 的全部内容是「适配上游 main 新增的宿主服务」，
+> - **为什么发测试版**：v0.6.x 的全部内容是「适配上游 main 新增的宿主服务」，
 >   而这些服务在**当前已发布的宿主 rc.6 上还不存在**。先发出来是为了
 >   (a) 让人提前用上新能力，(b) 把适配代码交给真实用户先跑一遍。
 > - **在 rc.6 上没有任何行为变化**：探测不到服务就静默回落到旧路径。
 > - **建议用户继续使用更新前的稳定版本（v0.5.9）**；本版仅供尝鲜与反馈。
 >
-> **三处同步**（`tools/version_gate.py` 门禁盯着，缺一处即红）：
+> **四处同步**（`tools/version_gate.py` 门禁盯着，缺一处即红）：
 > 1. `bundle/listing.json` → `subtitle` 前缀「【测试版】」（商店列表页可见）
-> 2. `bundle/listing.json` → `description` / `release_notes` 开头（商店详情页可见）
-> 3. `bundle/main.splash` → 关于页黄色横幅 + 版本行（应用内可见）
+> 2. `bundle/listing.json` → `description` 开头（商店详情页可见）
+> 3. `bundle/listing.json` → `release_notes` 开头（商店详情页可见）
+> 4. `bundle/main.splash` → 关于页黄色横幅 + 版本行（应用内可见）
 >
-> 发布稳定版时三处一并摘掉。
+> 发布稳定版时四处一并摘掉。
 
-日期：2026-12-18 · 基线：v0.5.21（tag `v0.5.21` → `7267275`）
+日期：2026-12-21 · 基线：v0.5.21（tag `v0.5.21` → `7267275`）
 主题：**新宿主服务适配** —— 上游 OctoSense main 新增的三个宿主服务提前适配，rc.6 上自动回落
+
+## v0.6.1 相对 v0.6.0 的唯一变化：发布件身份机制
+
+**功能零改动**（应用行为、能力声明、ICS 往返判定全部不变），
+改的是**发布件的身份机制**：
+
+| 项 | v0.6.0 | v0.6.1 |
+|---|---|---|
+| `integrity.signature` | 有（`key_id: OMA` 的 Ed25519 签名） | **无** |
+| 发布方身份 | 发布者密钥（catalog v14 时代的方式） | **GitHub 证明（`publisher-github-v1` / ADR 0002）** |
+| 本地准入检查 | `hub check bundle --publisher-key OMA=…` | `hub check bundle --allow-unsigned --publisher-key OMA=…` |
+| 能否跑出 attested pack | **否** | 是 |
+
+**为什么必须改**：App Hub 的 `publisher-prepare` 明确拒绝对**已签名的**清单做 prepare ——
+源码 `crates/app-hub/src/publisher_tools.rs`：
+
+```rust
+if m.integrity.signature.is_some() || …github.attestation.is_some() {
+    return Err("sealed release cannot be prepared or restamped; prepare an unsigned new version".into());
+}
+```
+
+⇒ 带旧签名的 bundle 跑 GitHub Actions 时直接失败（实测 run `50709087936`：
+`Check final files and prepare their signing subject` 步骤退出码 1）。
+
+**为什么用新版本号而不是改 v0.6.0 的 tag**：App Hub 的官方规则是
+「Never move, delete or recreate a pushed tag; a correction needs a higher version
+and a new tag」（`docs/SUBMITTING.md`）。⇒ 保留 `v0.6.0` 原样，发 `v0.6.1`。
+
+**历史更新链不受影响**：v0.5.21 及以前的版本仍带 `key_id: OMA` 签名；
+本应用此前从未被 App Hub 目录收录（catalog 里只有 ymote 的 6 个样例应用），
+所以切换发布者身份机制不会断掉任何已收录的更新链。
 
 ## 发布件
 
 | 项 | 值 |
 |---|---|
-| Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`（main，含合并远端英文 README） |
-| Tag | `v0.6.0`（已推送） |
-| Release | id `490571705`（已发布，**标记为 prerelease**，符合「测试版」定位） |
-| Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes（22 files） · sha256 `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006`（远端下载实测一致 ✅） |
-| Bundle blake3 | `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f` |
-| 发布方身份 | **GitHub 证明（`publisher-github-v1`）** —— 自 v0.6.0 起**不再使用发布者密钥** |
+| Commit | 待提交 |
+| Tag | `v0.6.1`（待推送） |
+| Release | 待发布（**prerelease**，符合「测试版」定位） |
+| Zip | `octosense-calendar-0.6.1-bundle.zip`（待生成） |
+| Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
+| 发布方身份 | **GitHub 证明（`publisher-github-v1`）** —— 自 v0.6.1 起**不再使用发布者密钥** |
 | Publisher key id | 无（旧版本 v0.5.21 及以前用 `OMA`，那条更新链不受影响） |
 | 准入检查 | `hub check bundle --allow-unsigned --publisher-key OMA=46b11cc1…` → **PASSED**（2026-12-21；一条 unsigned warning，findings 为空） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不变**，不含 `location`） |
