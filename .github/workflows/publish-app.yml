@@ -232,8 +232,17 @@ jobs:
             echo "Release $RELEASE_TAG exists — replacing it with the attested assets."
             gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --yes
           fi
+          # ★ --prerelease：v0.6.x 是**测试版 / 提前适配版**，必须在 Release 上标出来。
+          #   否则商店里它会跟正式版一样展示，用户看不出这是尝鲜版。
+          #   判据：manifest 的 listing 里带「【测试版】」前缀 ⇒ 标 prerelease。
+          #   （发布稳定版时把 listing 里的标记摘掉，这个条件自然不再成立。）
+          PRERELEASE_FLAG=""
+          if grep -q '【测试版】' app/bundle/listing.json 2>/dev/null; then
+            echo "listing.json carries the test-build marker — marking the release as prerelease."
+            PRERELEASE_FLAG="--prerelease"
+          fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "$RELEASE_TAG" \
+            --verify-tag --title "$RELEASE_TAG" $PRERELEASE_FLAG \
             --notes-file "$RUNNER_TEMP/prepared/SUBMISSION.md" \
             "$RUNNER_TEMP/prepared/app.bundle.pack.json" \
             "$RUNNER_TEMP/prepared/octosense-app-manifest.json" \
