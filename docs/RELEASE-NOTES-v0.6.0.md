@@ -22,13 +22,13 @@
 
 | 项 | 值 |
 |---|---|
-| Commit | 待提交（基线 v0.5.21 = `7267275fc60cbe8aa966767e5406bce67fa8fd5c`） |
-| Tag | `v0.6.0` |
-| Release | 待发布 |
-| Zip | 待发布 |
+| Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`（main，含合并远端英文 README） |
+| Tag | `v0.6.0`（已推送） |
+| Release | id `490571705`（已发布，**标记为 prerelease**，符合「测试版」定位） |
+| Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes（22 files） · sha256 `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006`（远端下载实测一致 ✅） |
 | Bundle blake3 | `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f` |
 | Publisher key id | `OMA`（沿用 v0.4.1 起同一把，保持更新链连续） |
-| 准入检查 | `hub check bundle --publisher-key OMA=46b11cc1…` → **PASSED**（2026-12-18） |
+| 准入检查 | `hub check bundle --publisher-key OMA=46b11cc1…` → **PASSED**（2026-12-21，无警告） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不变**，不含 `location`） |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]`（**不变**） |
 

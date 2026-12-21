@@ -920,17 +920,17 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 
 | 字段 | 值 |
 | --- | --- |
-| Commit | 待提交（v0.5.21 为 `7267275fc60cbe8aa966767e5406bce67fa8fd5c`） |
-| Tag | `v0.6.0`（待发布） |
+| Commit | `f6e4bd5281d17bcc8898e31f0e976eae8a0b74f8`（main，含合并远端英文 README `6d73709`） |
+| Tag | `v0.6.0`（已推送） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不含** `location`） |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
-| 验证 | card-host 全量回归 **9/9 PASS**（静态 **15** 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（2026-10-22）· v0.6.0 增量：rc.6 上新路径**回落行为**已实测（能力探测落盘 `{"clipboard":2,"settings":2}`，导出文案与 v0.5.21 一致） |
+| 验证 | card-host 全量回归 **9/9 PASS**（静态 **15** 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（2026-10-22）· v0.6.0 增量：rc.6 上新路径**回落行为**已实测（能力探测落盘 `{"clipboard":2,"settings":2}`，导出文案与 v0.5.21 一致）· 关于页「测试版」横幅已实机读文本确认渲染（2026-12-21） |
 | 往返无损 | 新增 0 / 改期 0 / 跳过 N（仍然成立） |
 | Bundle blake3 | `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f` |
 | Publisher key id | `OMA`（沿用 v0.4.1 起同一把，保持更新链连续） |
-| Release | [`v0.5.21`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.5.21)（id 420521924） |
-| Zip | 待发布（v0.5.21 的 `octosense-calendar-0.5.21-bundle.zip` 仍是当前**已发布**件） |
-| Zip sha256 | `cea63e4ac1d50ffd9840bbd5e8ea8df8c8195cf8c68f55f713c9a54b4872eb3c`（远端下载实测一致 ✅） |
+| Release | [`v0.6.0`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.0)（id 490571705 · **prerelease**，测试版） |
+| Zip | `octosense-calendar-0.6.0-bundle.zip` · 2,787,996 bytes（22 files） |
+| Zip sha256 | `6e174db71578dc6d82836134641112836329eb367e41d9df4a261753375f5006`（远端下载实测一致 ✅） |
 | 提交 issue | v0.6.0 尚未提交 App Hub（沿用 v0.5.21 的 [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) 更新） |
 
 **`hub check` 已跑过**（2026-10-22）：
