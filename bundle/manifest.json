@@ -12,10 +12,10 @@
   },
   "id": "com.oma.octosense.calendar",
   "integrity": {
-    "bundle_blake3": "17c9ac72c924871111f112ac3faf1da270cfb4232b902d23eed8836c93c0b02f",
+    "bundle_blake3": "61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f",
     "signature": {
       "key_id": "OMA",
-      "value": "8e1f10143310a3c466e79b9d9f5265b002a93bf2cc71bc106346cbd6eb6db9fdd7171d107ed64e3b0d29db15f650b778d00dcb5eaa10602e3f1a0aea96b0e004"
+      "value": "4652a7cf8d3cf656bf5e13fa2bfc728c155c838c55a690d5092a6e5429020e3e36040456bcff9b0090a9a54f63797446194f2d685cad731919da51985896c009"
     }
   },
   "name": "OctoSense 日历",
@@ -29,5 +29,5 @@
   "storage": {
     "max_bytes": null
   },
-  "version": "0.5.21"
+  "version": "0.6.0"
 }

@@ -751,6 +751,87 @@ fill = color.mix(color_focus, focus)
 
 ---
 
+## v0.6.0 更新日志（新宿主服务适配 · 大版本起点）
+
+> ⚠️ **本版是「测试版 / 提前适配版」。**
+>
+> v0.6.0 发的是**测试版**：目的是在宿主官方发布新版之前，先把新服务适配好、
+> 让人先尝到鲜。**在当前已发布的宿主（desktop v0.1.0-rc.6）上，本版行为与旧版完全一致**，
+> 没有任何功能性变化。
+>
+> **建议继续使用更新前的稳定版本（v0.5.9）**；本版仅供尝鲜与反馈，随时可能调整。
+>
+> 该提示在三处同步呈现，且由 `tools/version_gate.py` 静态门禁盯着
+> （少一处即红，防止以后只改一处就发版）：
+> 1. 商店列表页 `listing.json` 的 `subtitle` 前缀「【测试版】」
+> 2. 商店详情页 `listing.json` 的 `description` 与 `release_notes` 开头
+> 3. 应用内「关于」页的黄色横幅 + 版本行
+>
+> 发布稳定版时，这三处一并摘掉即可（门禁会跟着转绿）。
+
+本版主题：**把上游 OctoSense main 新增的宿主服务提前适配好**。
+
+已发布的宿主仍是 **desktop v0.1.0-rc.6**（2026-10-11），而上游 main（领先 337 commits）给脚本应用
+加了三样宿主服务 —— **rc.6 全都没有**：
+
+| 服务 | 上游位置 | 用途 |
+| --- | --- | --- |
+| `clipboard.write` | `crates/shell/src/app_clipboard.rs` | 一键复制文本 |
+| `settings.open` | `crates/shell/src/app_settings_link.rs` | 跳到 AI Providers 配置模型 |
+| `window.fullscreen` | `crates/shell/src/app_fullscreen.rs` | 窗口全屏 |
+
+⇒ 本应用做「**有就用、没有就回落**」的适配：**rc.6 上的行为与旧版完全一致**，
+而换到更新宿主后自动获得新能力，不需要再改一版。
+
+### 用户能感知的变化
+
+- **一键复制 ICS**：点「↓ 导出」后，若宿主支持 `clipboard.write`，ICS 文本自动进剪贴板，
+  状态条直接说「已复制 N 个事件的 ICS 到剪贴板」。
+  宿主要求「最近 5 秒内在应用窗口内点过」（`ACTIVATION_SECONDS = 5.0`），
+  而**导出本身就是一次点击**，所以点导出即可复制。
+- **手动复制路径永远保留**：文本照样先灌进输入框（页面中段立刻可见），一键复制只是锦上添花。
+  宿主没有该服务、或这次调用被拒（宿主要求刚点过 / 不允许智能体代调），
+  都会回落到原来的「复制即可带走」并**说明原因**，不会让用户以为复制成功了。
+- **模型没配好时可一键跳去配置**：AI 改期与 AI 排程在「模型不可用」时多出一个「配置模型」入口，
+  直达宿主的 AI Providers 设置页。**只有探测到宿主支持该服务时才显示** ——
+  rc.6 上这个入口不会出现，而不是变成一个点了没反应的死按钮。
+
+### 三条硬规矩（新增第 15 道静态门禁 `tools/host_compat_gate.py` 盯着）
+
+1. **不能用 `runtime.describe` 探测** —— 2026-12-18 实测钉死：
+   main 的那三个服务**都没有覆写 `HostService::api_methods()`**（默认空 vec），
+   而 `host_api::describe_name()` 只查 METHODS 表与 runtime_features
+   ⇒ 即便真机跑 main，describe 也只回 `supported=false / implemented=false`。
+   实测（card-host 探针）：`runtime.describe {method:"clipboard.write"}`
+   → `supported=false implemented=false authorization="unavailable"`。
+   ⇒ **只能「直接调一次、读错误原文」**：宿主在家族未注册时**立刻**回
+   `no service answers "<family>" on this device`（`appstore/src/services.rs:381`），
+   不挂起、不超时 —— 这是可靠的快速失败路径。
+2. **探测必须用不合规参数**，否则会**真的生效**：
+   `clipboard.write` 传 `{text: "", probe: 1}`（多一个键 ⇒ 参数校验拒）；
+   `settings.open` 传 `{pane: "__probe__"}`（未知 pane ⇒ `admit()` 先拒，走不到「打开设置」）。
+   ⚠️⚠️ **绝不能传空串或真文本探测 clipboard.write**：main 会执行 `cx.copy_to_clipboard(&text)`，
+   而移动端**没有 press 规则**（`decide()` 里 mobile 直接放行）⇒ 空文本探测会**真的抹掉用户剪贴板**。
+3. **manifest 里不许声明 `host_api`** —— rc.6 会拒：实测报 `host_api requires host-api-v1`；
+   加上 `requires:["host-api-v1"]` 后又报
+   `app ... needs a host implementing app_policy.device_consent@1`（card-host 无此 ABI）。
+
+### 宿主的 press 规则（供复审）
+
+- 桌面要求「最近 5 秒内在应用**自身窗口**内按下过」，且**拒绝智能体的调用**
+  （`may_prompt=false` ⇒ `agent_call:`）。应用内**按钮的 on_click 正好满足**。
+- `clipboard.write` 与 `settings.open` **不消费** press（同一次点击里两个都能用）。
+- 这三个服务**不需要**任何 capability（`No capability is needed`，上游原文）。
+
+### 不变式
+
+- **不新增** capability / `network.hosts`，日历数据仍全部留在本机；
+- ICS 往返无损判定不变（导出文本原样再导入仍是「新增 0 / 改期 0 / 跳过 N」）；
+- `reschedule()` 唯一写入点、AI 七道闸判定全部保持；
+- rc.6 上**行为与 v0.5.21 完全一致**（宿主没有的路径全部静默回落）。
+
+---
+
 ## v0.5.21 更新日志（官方宿主实机验证与修复全链）
 
 本版主题只有一句话：**把「本地回归全绿」升级成「官方宿主可用」**。
@@ -822,7 +903,7 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | 队伍 | **OMA** |
 | 成员 | `mark-liuzh`、`ody-cai` |
 | 应用 ID | `com.oma.octosense.calendar` |
-| 版本 | `0.5.21`（**官方宿主实机验证与修复全链**：指令预算根治 / AI 契约 / 邮件契约 / 数据安全——评审三失分点全部根治 + 实机新发现 6 类修复） |
+| 版本 | `0.6.0`（**新宿主服务适配**：一键复制 ICS / 模型没配好时一键跳去配置——上游 OctoSense main 新增的三个宿主服务提前适配，rc.6 上自动回落） |
 | 形态 | OctoSense 脚本应用（Splash），单 `main.splash` + 静态素材 |
 | 能力 | `storage` + `net`（2 个 host：`api.open-meteo.com`、`geocoding-api.open-meteo.com`）+ `model` + `mail`（**不含** `location`） |
 | 发布基准 | GitHub Release [`v0.5.21`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.5.21)（id `420521924`；tag = `v0.5.21` = `7267275`；2026-10-22）· digest `17c9ac72…` |
@@ -830,30 +911,30 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | 验证 | card-host 全量回归 **9/9 PASS**（静态 14 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（含 boot 3 个 eval epoch）· rc.6 AI 排程 / AI 改期 / 邮件全链（真实 Gmail）全通（2026-10-22） |
 | 提交 issue | [#234（v0.5.21）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232（v0.5.9）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229（v0.5.8）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223（v0.5.7）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221（v0.5.6）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217（v0.5.4）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216（v0.5.3）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212（v0.5.2）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200（v0.5.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198（v0.5.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77（v0.4.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60（v0.3.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52（v0.3.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
-### ★ 当前权威值 = v0.5.21（2026-10-22）
+### ★ 当前权威值 = v0.6.0（2026-12-18）
 
 > 本README 里**只有这一节**是当前权威值。其余「历史记录」节的 digest / signature 均已作废，
 > 只为追溯留档，不可作为发布基准。
 
 | 字段 | 值 |
 | --- | --- |
-| Commit | `7267275fc60cbe8aa966767e5406bce67fa8fd5c`（main） |
-| Tag | `v0.5.21` |
+| Commit | 待提交（v0.5.21 为 `7267275fc60cbe8aa966767e5406bce67fa8fd5c`） |
+| Tag | `v0.6.0`（待发布） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不含** `location`） |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
-| 验证 | card-host 全量回归 **9/9 PASS**（静态 14 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（2026-10-22） |
+| 验证 | card-host 全量回归 **9/9 PASS**（静态 **15** 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（2026-10-22）· v0.6.0 增量：rc.6 上新路径**回落行为**已实测（能力探测落盘 `{"clipboard":2,"settings":2}`，导出文案与 v0.5.21 一致） |
 | 往返无损 | 新增 0 / 改期 0 / 跳过 N（仍然成立） |
-| Bundle blake3 | `17c9ac72c924871111f112ac3faf1da270cfb4232b902d23eed8836c93c0b02f` |
+| Bundle blake3 | `61f0e5a0faea14c7eaf0afa250f3069bba2a62062de587b0d83602a904cee30f` |
 | Publisher key id | `OMA`（沿用 v0.4.1 起同一把，保持更新链连续） |
 | Release | [`v0.5.21`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.5.21)（id 420521924） |
-| Zip | `octosense-calendar-0.5.21-bundle.zip` · 2,770,879 bytes（22 files） |
+| Zip | 待发布（v0.5.21 的 `octosense-calendar-0.5.21-bundle.zip` 仍是当前**已发布**件） |
 | Zip sha256 | `cea63e4ac1d50ffd9840bbd5e8ea8df8c8195cf8c68f55f713c9a54b4872eb3c`（远端下载实测一致 ✅） |
-| 提交 issue | [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) |
+| 提交 issue | v0.6.0 尚未提交 App Hub（沿用 v0.5.21 的 [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) 更新） |
 
 **`hub check` 已跑过**（2026-10-22）：
 
 ```
-com.oma.octosense.calendar 0.5.21 — PASSED
+com.oma.octosense.calendar 0.6.0 — 待重新 `hub check`（v0.5.21 已 PASSED）
   declarations: capabilities {"mail", "model", "net", "storage"},
           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
           storage 16777216 bytes, agent none

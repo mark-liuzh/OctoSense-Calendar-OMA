@@ -55,6 +55,46 @@ Add this app's own requirements, data sources and tests below.
 - 数据不出本机：解析出的临时事件只进内存，不落盘、不参与 ICS 导出；
 - card-host 不注册 mail 服务时降级提示，不卡死。
 
+### 宿主兼容性：rc.6 没有的服务必须先探测再用（v0.5.22 起）
+
+已发布的宿主是 **desktop v0.1.0-rc.6**（2026-10-11）。上游 main（rc.6 之后）
+给脚本应用加了三样宿主服务，**rc.6 全都没有**：
+
+| 服务 | 上游位置 | 用途 |
+| --- | --- | --- |
+| `clipboard.write` | `crates/shell/src/app_clipboard.rs` | 一键复制文本 |
+| `settings.open` | `crates/shell/src/app_settings_link.rs` | 跳到 AI Providers 配置模型 |
+| `window.fullscreen` | `crates/shell/src/app_fullscreen.rs` | 窗口全屏 |
+
+⚠️⚠️ **三条硬规矩**（都由 `tools/host_compat_gate.py` 静态盯着）：
+
+1. **不能用 `runtime.describe` 探测** —— 2026-12-18 实测钉死：
+   main 的那三个服务**都没有覆写 `HostService::api_methods()`**（默认空 vec），
+   而 `host_api::describe_name()` 只查 METHODS 表与 runtime_features
+   ⇒ 即便真机跑 main，describe 也只回 `supported=false / implemented=false`。
+   实测（card-host 探针）：`runtime.describe {method:"clipboard.write"}`
+   → `supported=false implemented=false authorization="unavailable"`。
+   ⇒ **只能「直接调一次、读错误原文」**：宿主在家族未注册时**立刻**回
+   `no service answers "<family>" on this device`（appstore/src/services.rs:381），
+   不挂起、不超时。
+
+2. **探测必须用不合规参数** —— 否则会**真的生效**：
+   - `clipboard.write` 传 `{text: "", probe: 1}`（多一个键 ⇒ 参数校验拒）。
+     ⚠️⚠️ **绝不能传空串或真文本**：main 会执行 `cx.copy_to_clipboard(&text)`，
+     而移动端**没有 press 规则**（`decide()` 里 mobile 直接放行）⇒
+     空文本探测会把**用户的剪贴板真的抹掉**。
+   - `settings.open` 传 `{pane: "__probe__"}`（未知 pane ⇒ `admit()` 先拒，
+     走不到「打开设置」那一步）。
+
+3. **manifest 里不许声明 `host_api`** —— rc.6 会拒：实测报
+   `host_api requires host-api-v1`；加上 `requires:["host-api-v1"]` 后又报
+   `app ... needs a host implementing app_policy.device_consent@1`（card-host 无此 ABI）。
+
+⚠️ 宿主的 press 规则（main）：桌面要求「最近 5 秒内在应用自身窗口内按下过」
+（`ACTIVATION_SECONDS = 5.0`），且**拒绝智能体的调用**（`may_prompt=false` ⇒
+`agent_call:`）。应用内**按钮的 on_click 正好满足** press 条件；
+`clipboard.write` 与 `settings.open` **不消费** press（同一次点击里两个都能用）。
+
 ⚠️⚠️ **不要删 `geocoding-api.open-meteo.com`**（2026-10-12 复核，v0.5.1 曾误删过一次）：
 
 ```

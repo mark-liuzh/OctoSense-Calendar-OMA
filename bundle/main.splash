@@ -1243,6 +1243,31 @@ let auto_monitor = false
 let last_conflict_count = 0
 let AUX_FILE = "auto_monitor.json"
 
+// ── v0.5.22：新宿主服务的能力探测结果（见 tools/host_compat_gate.py）──
+// ⚠️⚠️ 为什么**不能**用 `runtime.describe` 探测 clipboard.write / settings.open：
+//   上游 main 的 app_clipboard.rs / app_settings_link.rs / app_fullscreen.rs
+//   三个服务**都没有覆写 `HostService::api_methods()`**（默认返回空 vec），
+//   而 `host_api::describe_name()` 只查 METHODS 表 + runtime_features
+//   ⇒ 即便真机跑 main，`runtime.describe` 也永远回 supported=false。
+//   实测（card-host 探针）：`runtime.describe {method:"clipboard.write"}`
+//   → supported=false / implemented=false / authorization="unavailable"。
+//   ⇒ **唯一可靠的探测方式就是直接调一次、读错误原文**：
+//   宿主在服务家族没注册时立刻回 `no service answers "<family>" on this device`
+//   （appstore/src/services.rs:381），不会挂起、不会超时。
+//
+// 三态：0 = 未知（还没试过） / 1 = 可用 / 2 = 不可用（宿主没有这个服务）。
+// ⚠️ 顶层 `let` 每次 re-eval 都会**重新赋值**（见 wx_city_open 的血泪注释），
+//    而 re-eval 由 sys.weather / sys.fetch 触发 —— 所以这两个标记**必须**
+//    放在 `load()` 之前声明，且靠 fs 持久化才不会被天气刷新冲掉。
+//    这里用文件缓存：探测一次记到 aux 里，之后直接读。
+let clipboard_cap = 0     // clipboard.write 能力：0 未知 / 1 可用 / 2 不可用
+let settings_cap = 0      // settings.open 能力：0 未知 / 1 可用 / 2 不可用
+let CAP_FILE = "host_cap.json"
+// 探测出来的**具体错误**（用来区分「宿主没这个服务」与「宿主有但拒绝了」）。
+// 两者对用户的意义完全不同：前者静默回落，后者要提示用户。
+let clipboard_err = ""
+let settings_err = ""
+
 // 状态条文字（替代原 ui.status.set_text —— 静态 Label 不会自己更新）
 let status_text = "准备好了"
 
@@ -2857,6 +2882,9 @@ fn sync_conflict() {
             ui.ai_alt_line.set_text("")
         }
     }
+    // ★ v0.5.22：「配置模型」入口只在**模型确实用不了**时出现
+    //   （ai_state == 3），且宿主支持 settings.open 时才显示。
+    ui.ai_cfg_btn.set_visible(settings_cap == 1 && ai_state == 3)
     // v0.5.3：卡片视图随冲突详情同步
     sync_card()
 }
@@ -3647,6 +3675,10 @@ fn sync_ai_sched_panel() {
         ui.ai_sched_alt.set_text("请检查输入或手动创建")
         ui.ai_sched_ok.set_visible(false)
     }
+    // ★ v0.5.22：「去配置模型」入口。
+    //   只在**失败**态 + 宿主支持 settings.open 时出现 ——
+    //   成功/进行中显示它纯属噪音，rc.6 上显示则是死按钮。
+    ui.ai_sched_cfg_btn.set_visible(settings_cap == 1 && ai_sched_state == 3)
 }
 
 
@@ -3716,10 +3748,48 @@ fn sync_report_panel() {
 }
 
 
+// v0.5.22：导出全部事件。
+// ⚠️ 顺序**不能**变：先把文本灌进输入框（用户立刻能看见、能手动复制），
+//    再尝试宿主的一键复制。这样即使宿主没有 clipboard.write（rc.6），
+//    或这次调用被拒（gesture_required 等），用户手里的文本也**已经在屏幕上**。
 fn export_to_entry() {
-    ui.entry.set_text(export_ics(events))
-    set_status_ok("已生成 ICS 文本（" + ("" + events.len()) + " 个事件），复制即可带走")
+    let ics = export_ics(events)
+    ui.entry.set_text(ics)
+    let n = events.len()
+    set_status_ok("已生成 ICS 文本（" + ("" + n) + " 个事件），复制即可带走")
     refresh_all()
+    // 宿主有 clipboard.write 就顺手复制一份；没有/被拒则**保持上面那条文案**。
+    try_copy(ics, n)
+}
+
+
+// ── v0.5.22：尝试用宿主的 clipboard.write 复制文本 ───────────────────
+// ⚠️ 绝不能因为宿主不支持就打断导出：文本已经灌进输入框了，
+//    用户手动复制这条路径**必须**一直可用。
+// ⚠️ 也不要把宿主的错误原文糊到界面上（可能泄露内部细节，同 model_err_text 的立场），
+//    只给一句人话解释。
+fn try_copy(text, n) {
+    if clipboard_cap == 2 { return }   // 已知宿主没有这个服务 ⇒ 不必再试
+    if clipboard_cap == 0 { probe_clipboard_cap(); return }  // 还没探过 ⇒ 先探，探完再复制
+    host.request("clipboard.write", {text: text}, fn(r) {
+        if r.is_ok {
+            set_status_ok("已复制 " + ("" + n) + " 个事件的 ICS 到剪贴板")
+            refresh_all()
+            return
+        }
+        let e = "" + r.error
+        clipboard_err = e
+        if host_lacks_service(e) {
+            // 宿主其实没有这个服务（探测时还没做完就点了导出）⇒ 记下来，别再试
+            clipboard_cap = 2
+            save_cap_cache()
+            set_status_ok("已生成 ICS 文本（" + ("" + n) + " 个事件），复制即可带走")
+        } else {
+            // 服务在，但这次被拒 ⇒ 告诉用户为什么，并保留手动路径
+            set_status_warn("没能自动复制（" + host_refused_text(e) + "）· 文本已在上方，可手动复制")
+        }
+        refresh_all()
+    })
 }
 
 
@@ -3773,6 +3843,11 @@ fn load() {
     //   坐标还没读回来就会先用北京的缓存上屏。
     wx_city_load()
     load_auto_monitor()
+    // ★ v0.5.22：探测宿主的新服务（clipboard.write / settings.open）。
+    //   异步、不阻塞首帧；探测结果落盘，重启后不再打扰宿主。
+    //   ⚠️ 必须放在 sync_panels() **之前**：探测回调会调 sync_cap_ui()，
+    //   而后者要按当前面板状态刷新「去配置模型」入口。
+    probe_host_caps()
     sync_panels()
     ui.confirm_bar.set_visible(false)
     ui.conflict_bar.set_visible(false)
@@ -3955,6 +4030,193 @@ fn model_err_text(err) {
     if s.search("dns") >= 0 { return "网络不可用" }
     if s.search("refused") >= 0 { return "网络不可用" }
     return "暂不可用，请稍后再试"
+}
+
+
+// ────────────────────────────────────────────────────────────────────
+// v0.5.22：宿主服务能力探测
+//
+// 背景：上游 main（rc.6 之后）给脚本应用加了三样宿主服务：
+//   clipboard.write  —— 一键复制文本（crates/shell/src/app_clipboard.rs）
+//   settings.open    —— 跳到 AI Providers 配置模型（crates/shell/src/app_settings_link.rs）
+//   window.fullscreen—— 窗口全屏（crates/shell/src/app_fullscreen.rs）
+// **rc.6 宿主三个都没有**。本应用要在 rc.6 与 main 上都能跑，
+// 所以必须先探测、再用；探测不到就静默回落到原来的路径。
+//
+// ⚠️⚠️ 为什么不能用 runtime.describe 探测（2026-12-18 实测钉死）：
+//   main 的三个服务都**没有覆写 `HostService::api_methods()`**（默认空 vec），
+//   而 `host_api::describe_name()` 只查 METHODS 表与 runtime_features
+//   ⇒ 即便真机跑 main，describe 也只回 supported=false / implemented=false。
+//   实测（card-host）：describe {method:"clipboard.write"} →
+//   supported=false implemented=false authorization="unavailable"。
+//   ⇒ 只有「直接调一次、读错误原文」这一条路可靠：
+//   宿主在家族未注册时**立刻**回 `no service answers "<family>" on this device`
+//   （appstore/src/services.rs:381），不挂起、不超时。
+//
+// ⚠️ 错误分类很重要，两类对用户的意义完全不同：
+//   · 「no service answers」= 宿主根本没有这个服务（rc.6）
+//       ⇒ **静默回落**，不要打扰用户。
+//   · 「gesture_required」/「agent_call」/「not_a_window」= 服务在，但这次调用
+//       不被允许 ⇒ 要告诉用户**为什么没成**，否则用户以为复制成功了。
+//   ⚠️ 判定一律用 `s.search(x) >= 0`（Splash 没有 contains）。
+
+
+// 这个宿主**根本没有**这个服务家族吗？（rc.6 ⇒ true）
+fn host_lacks_service(err) {
+    let s = "" + err
+    if s.search("no service answers") >= 0 { return true }
+    if s.search("method_unavailable") >= 0 { return true }
+    return false
+}
+
+
+// 服务在，但这次调用被拒了 —— 需要给用户一句话解释
+fn host_refused_text(err) {
+    let s = "" + err
+    if s.search("gesture_required") >= 0 { return "宿主要求在应用窗口内刚点过才允许" }
+    if s.search("agent_call") >= 0 { return "宿主不允许智能体代为调用" }
+    if s.search("not_a_window") >= 0 { return "宿主只允许应用自己的窗口调用" }
+    if s.search("busy") >= 0 { return "宿主忙，请稍后再试" }
+    if s.search("invalid_arguments") >= 0 { return "参数不被宿主接受" }
+    return "宿主拒绝了这次请求"
+}
+
+
+// ── 探测 clipboard.write ────────────────────────────────────────────
+// ⚠️⚠️ 探测**绝不能传空文本**：上游 main 的 clipboard.write 在参数校验通过后
+//   会真的执行 `cx.copy_to_clipboard(&text)`（app_clipboard.rs:150）——
+//   传空串就等于**把用户剪贴板清空**。而移动端没有 press 规则
+//   （`decide()` 里 mobile 直接放行），探测在手机上**必然成功** ⇒
+//   空文本探测会把用户的剪贴板真的抹掉。绝对不能这么做。
+// ⚠️ 改用「**参数不合规**」探测：传两个键（宿主只接受恰好一个 text），
+//   于是被 `invalid_arguments` 拒 —— 但这个拒绝发生在**参数校验**阶段，
+//   早于复制动作 ⇒ 既证明了「服务存在」，又不会碰用户的剪贴板。
+// ⚠️ 也不能传真文本探测：同样会真的覆盖剪贴板。
+fn probe_clipboard_cap() {
+    host.request("clipboard.write", {text: "", probe: 1}, fn(r) {
+        if r.is_ok {
+            // 理论上到不了这里（多传了一个键必被参数校验拒）
+            clipboard_cap = 1
+            clipboard_err = ""
+        } else {
+            let e = "" + r.error
+            clipboard_err = e
+            if host_lacks_service(e) {
+                clipboard_cap = 2
+            } else {
+                // 服务在，只是这次探测的参数不合规 ⇒ 服务可用
+                clipboard_cap = 1
+            }
+        }
+        save_cap_cache()
+        sync_cap_ui()
+    })
+}
+
+
+// ── 探测 settings.open ──────────────────────────────────────────────
+// ⚠️ 同上：传一个**不存在的 pane** 让参数校验拒绝它，服务存在时错误是
+//   invalid_arguments，家族没注册时是 no service answers。
+fn probe_settings_cap() {
+    host.request("settings.open", {pane: "__probe__"}, fn(r) {
+        if r.is_ok {
+            settings_cap = 1
+            settings_err = ""
+        } else {
+            let e = "" + r.error
+            settings_err = e
+            if host_lacks_service(e) {
+                settings_cap = 2
+            } else {
+                settings_cap = 1
+            }
+        }
+        save_cap_cache()
+        sync_cap_ui()
+    })
+}
+
+
+// 探测结果落盘。⚠️ 为什么必须落盘：顶层 `let` 每次 re-eval 都会被重置成 0，
+//   而 re-eval 由 sys.weather / sys.fetch 触发（wx_city_open 就踩过这个坑：
+//   面板「自己关了」）。落盘后 re-eval 读回来，标记不会丢。
+fn save_cap_cache() {
+    // ⚠️ fs.write 只收**字符串**（与 AUX_FILE / WX_CITY_FILE 的既有写法一致），
+    //   直接写对象会被宿主拒。走 to_json()。
+    fs.write(CAP_FILE, {clipboard: clipboard_cap, settings: settings_cap}.to_json())
+}
+
+
+// 读回探测结果。⚠️ 读不到 / 字段缺失时保持 0（未知）⇒ 下次用到时再探。
+// ⚠️ 字段缺失用 `or 0` 取（与 wx_city_load 的 wx_lat / wx_lon 同款）——
+//   直接读 `v.clipboard` 在键不存在时会抛 "property not found in prototype chain"，
+//   抛错之后该实例的后续写操作会**静默失效**（load() 的血泪注释）。
+fn load_cap_cache() {
+    if !fs.exists(CAP_FILE) { return }
+    let v = fs.read(CAP_FILE).parse_json()
+    if v == nil { return }
+    clipboard_cap = v.clipboard or 0
+    settings_cap = v.settings or 0
+}
+
+
+// 启动时探测一次。只探**未知**的（0），已知的（1/2）不再重复打扰宿主。
+// ⚠️ 探测是异步的（host.request 回调），所以**不阻塞**首帧 ——
+//   用户看到界面的速度不受影响，只是「去配置模型」入口稍后才出现。
+fn probe_host_caps() {
+    load_cap_cache()
+    if clipboard_cap == 0 { probe_clipboard_cap() }
+    if settings_cap == 0 { probe_settings_cap() }
+}
+
+
+// ── v0.5.22：跳到宿主的 AI Providers 设置页 ──────────────────────────
+// ⚠️ 宿主要求「最近 5 秒内在应用窗口内按下过」（ACTIVATION_SECONDS=5.0），
+//   且拒绝智能体的调用 —— 这个入口是**按钮 on_click**，正好满足。
+// ⚠️ 宿主没这个服务时（rc.6）不该有死按钮，所以入口默认隐藏；
+//   这里仍要兜住「探测还没回来用户就点了」的极端情况。
+fn open_ai_providers() {
+    if settings_cap == 2 {
+        set_status_warn("本机宿主不支持跳转设置 · 请在 OctoSense 的 AI Providers 里配置模型")
+        refresh_all()
+        return
+    }
+    if settings_cap == 0 {
+        probe_settings_cap()
+        return
+    }
+    host.request("settings.open", {pane: "ai-providers"}, fn(r) {
+        if r.is_ok {
+            set_status_ok("已打开 AI Providers · 配置好模型后再回来用 AI 排程")
+        } else {
+            let e = "" + r.error
+            settings_err = e
+            if host_lacks_service(e) {
+                settings_cap = 2
+                save_cap_cache()
+                set_status_warn("本机宿主不支持跳转设置 · 请在 OctoSense 的 AI Providers 里配置模型")
+            } else {
+                set_status_warn("没能打开设置（" + host_refused_text(e) + "）")
+            }
+        }
+        refresh_all()
+    })
+}
+
+
+// ── v0.5.22：按探测结果同步「去配置模型」入口 ────────────────────────
+// ⚠️ 入口只在**模型确实用不了**时才有意义 —— 模型能用时显示它纯属噪音。
+//   所以显示条件是：宿主支持 settings.open（settings_cap == 1）
+//   **且** 当前处于「AI 不可用」状态。
+fn sync_cap_ui() {
+    let show = settings_cap == 1 && ai_sched_state == 3
+    ui.ai_sched_cfg_btn.set_visible(show)
+    // ⚠️⚠️ **不能**在这里调 `ui.ai_sched_panel.render()`：只有声明了 on_render 的
+    //   View 才有 render() 方法，静态 RoundedView 调它会抛
+    //   "widget method render not found for uid ..."（widget_async.rs:1456），
+    //   而脚本报错会**静默中断整个函数** —— 后面的语句全不执行。
+    //   （refresh_all 的三条实测规则第 2 条专门记着这条。）
+    //   set_visible 本身就会触发宿主重画，不需要额外 render。
 }
 
 
@@ -8914,9 +9176,38 @@ fn export_shared() {
     new_open = false
     sync_panels()
     refresh_all()
-    ui.entry.set_text(export_ics(out))
+    let ics = export_ics(out)
+    ui.entry.set_text(ics)
     set_status_ok("已生成共享包（" + ("" + out.len()) + " 个事件）· 私密事件不在其中")
     refresh_all()
+    // v0.5.22：同样试一次宿主的一键复制（宿主不支持就保持上面那条文案）。
+    // ⚠️ 这里**不能**复用 export_to_entry 的文案 —— 「共享包」这个语义要保留，
+    //    否则用户分不清复制走的是全部事件还是共享子集。
+    try_copy_shared(ics, out.len())
+}
+
+
+// v0.5.22：共享包的一键复制。与 try_copy 同逻辑，但文案保留「共享包」语义。
+fn try_copy_shared(text, n) {
+    if clipboard_cap == 2 { return }
+    if clipboard_cap == 0 { probe_clipboard_cap(); return }
+    host.request("clipboard.write", {text: text}, fn(r) {
+        if r.is_ok {
+            set_status_ok("已复制共享包（" + ("" + n) + " 个事件）到剪贴板")
+            refresh_all()
+            return
+        }
+        let e = "" + r.error
+        clipboard_err = e
+        if host_lacks_service(e) {
+            clipboard_cap = 2
+            save_cap_cache()
+            set_status_ok("已生成共享包（" + ("" + n) + " 个事件）· 私密事件不在其中")
+        } else {
+            set_status_warn("没能自动复制（" + host_refused_text(e) + "）· 文本已在上方，可手动复制")
+        }
+        refresh_all()
+    })
 }
 
 
@@ -11484,6 +11775,16 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
                 draw_text.text_style: theme.font_regular{font_size: 12}}
             ai_sched_alt := Label{width: Fill text: "" draw_text.color: c_accent
                 draw_text.text_style: theme.font_regular{font_size: 11}}
+            // ★ v0.5.22：模型没配好时的「去配置模型」入口。
+            //   ⚠️ 默认**隐藏**：只有探测到宿主支持 settings.open 才显示 ——
+            //   rc.6 上没有这个服务，显示一个点了没反应的死按钮比不显示更糟。
+            //   ⚠️ 用 ButtonFlat 的 set_visible（View 系组件响应 set_visible，
+            //      而 TextInput 的 set_visible 是空操作 —— 见 detail_note_page 的注释）。
+            ai_sched_cfg_btn := ButtonFlat{text: "去配置模型" height: 28.0 padding: Inset{left: 12 right: 12}
+                on_click: || open_ai_providers()
+                draw_bg +: {border_radius: 8.0 color: c_card color_hover: c_paper color_down: c_paper
+                    color_focus: c_card border_size: 1.0 border_color: c_line2 border_color_focus: c_line2}
+                draw_text +: {color: c_ink2 color_hover: c_ink color_down: c_ink color_focus: c_ink2 color_disabled: c_ink3}}
         }
     }
 
@@ -11706,6 +12007,17 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
             ai_alt_line := Label{width: Fill text: "" draw_text.color: c_accent
                 draw_text.text_style: theme.font_regular{font_size: 11}}
             RoundedView{width: Fill height: 28.0 flow: Right spacing: 8 draw_bg +: {color: c_warn_s}
+                // ★ v0.5.22：「配置模型」入口。
+                //   ⚠️ 默认隐藏，只有探测到宿主支持 settings.open 才显示 ——
+                //   rc.6 没有这个服务，显示一个点了没反应的死按钮更糟。
+                //   ⚠️ 放在按钮行**最左**：详情区是 height: Fit，多一个按钮不会
+                //   挤掉任何常驻控件（对比冲突条 height 写死 44，加按钮会挤没文字）。
+                ai_cfg_btn := ButtonFlat{text: "配置模型" height: 26.0 padding: Inset{left: 12 right: 12}
+                    on_click: || open_ai_providers()
+                    draw_bg +: {border_radius: 6.0 color: c_card color_hover: c_paper color_down: c_paper
+                        color_focus: c_card border_size: 1.0 border_color: c_line2 border_color_focus: c_line2}
+                    draw_text +: {color: c_ink2 color_hover: c_ink color_down: c_ink color_focus: c_ink2
+                        color_disabled: c_ink3}}
                 ButtonFlat{text: "请模型给方案" height: 26.0 padding: Inset{left: 12 right: 12}
                     on_click: || ask_model()
                     draw_bg +: {border_radius: 6.0 color: c_card color_hover: c_paper color_down: c_paper
@@ -11793,10 +12105,24 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
                 RoundedView{width: Fill height: Fit flow: Down spacing: 3 draw_bg +: {color: c_card}
                     Label{text: "OctoSense 日历" draw_text.color: c_ink draw_text.text_style: theme.font_bold{font_size: 15}}
                     Label{width: Fill text: "队伍 OMA · ody-cai / mark-liuzh" draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 12}}
-                    Label{width: Fill text: "版本 0.5.21 · Apache-2.0" draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
+                    Label{width: Fill text: "版本 0.6.0 · Apache-2.0" draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
                 }
             }
             Hr{draw_bg +: {color: c_line border_size: 0.0 height: 1.0}}
+            // ★ v0.6.0：测试版声明。必须放在**界面里**，不能只写 README/商店文案 ——
+            //   装了测试版的人第一眼就要看到「这是测试版、稳定版另有一份」。
+            //   ⚠️ 容器一律 height: Fit（见上面 92.0 那条血泪注释）——
+            //   写死高度会把这段挤出去。
+            //   ⚠️ 三行文案（标题 + 两行说明）在 338px 容器内宽下会换行，
+            //   Fit 会自己撑开，不会裁。
+            RoundedView{width: Fill height: Fit flow: Down spacing: 4
+                draw_bg +: {color: c_warn_s border_radius: 8.0 border_size: 1.0 border_color: c_warn}}
+                Label{width: Fill text: "测试版 v0.6.0（提前适配版）"
+                    draw_text.color: c_warn draw_text.text_style: theme.font_bold{font_size: 12}}
+                Label{width: Fill text: "本版是为了提前适配更新版宿主而发的测试版，功能与行为在当前宿主上与旧版一致。"
+                    draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 11}}
+                Label{width: Fill text: "建议继续使用更新前的稳定版本；本版仅供尝鲜与反馈，随时可能调整。"
+                    draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 11}}
             Label{width: Fill text: "吉祥物来自 Noto Animated Emoji（U+1F419），依 CC BY 4.0 使用，已逐帧重压为本地 WebP。"
                 draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 11}}
             Label{width: Fill text: "© Google LLC · Noto Animated Emoji · CC BY 4.0"

@@ -174,9 +174,20 @@ static_gate() {
     printf '%s\n' "$out" | tail -20 >&2
     rc=1
   fi
+  # ★ 2026-12-18（v0.5.22）：宿主兼容性门禁。
+  #   rc.6 宿主**没有** clipboard.write / settings.open / window.fullscreen
+  #   这三个服务（上游 main 才有）。调用它们不会让宿主报错中止，
+  #   只是回一句 `no service answers "<family>" on this device` ——
+  #   若代码没处理，用户会以为操作成功了。这类缺陷**必须静态拦**。
+  #   门禁同时盯住「探测必须用不合规参数」（否则会真的改用户剪贴板）。
+  if ! out=$("$PY" "$ROOT/tools/host_compat_gate.py" "$f" 2>&1); then
+    echo "FATAL: 宿主兼容性门禁 tools/host_compat_gate.py 未通过：" >&2
+    printf '%s\n' "$out" | tail -20 >&2
+    rc=1
+  fi
   # ⚠️ 退出码 2 = 前置/夹具失败（不是应用断言失败），run_all.sh 据此分两类汇总。
   [ "$rc" = "0" ] || exit 2
-  echo "静态门禁: brace / quotes / toplevel / deps / paintfix / btnfocus / cellhover / fncalls / ai_gates / host_errors / portability / shellsafe / writepoint / version_gate 全过（14 道）"
+  echo "静态门禁: brace / quotes / toplevel / deps / paintfix / btnfocus / cellhover / fncalls / ai_gates / host_errors / portability / shellsafe / writepoint / version_gate / host_compat 全过（15 道）"
 }
 
 # ── 前置检查：应用存储必须是干净的 ────────────────────────────────────
