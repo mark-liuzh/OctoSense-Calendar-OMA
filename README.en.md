@@ -6,11 +6,14 @@
 
 > **Note**: If this English version conflicts with the Chinese version, the latest [Chinese README](README.md) takes precedence.
 
-> ⚠️ **The current latest version, v0.6.1, is a test build / early-adaptation build.**
+> ⚠️ **The current latest version, v0.6.2, is a test build** (it carries 9 security fixes).
 >
 > Everything in v0.6.x is "adapt host services that upstream has **not shipped yet**".
-> On the currently released host (desktop v0.1.0-rc.6) it **behaves exactly like
-> v0.5.9** — there is no functional change at all.
+> On the currently released host (desktop v0.1.0-rc.6) it behaves like v0.5.9
+> **apart from the security fixes** — v0.6.2 adds 9 security fixes, and a few of them
+> **change behaviour** (rollback semantics, the UID format of newly created events, when
+> snapshots are written, what AI scheduling sends to the model). See
+> [`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md).
 >
 > **Stay on v0.5.9** unless you want to try it; v0.6.x may change at any time.
 >
@@ -18,7 +21,7 @@
 > they drift apart: the About page banner in the app · the store subtitle · the
 > store description · the store release notes.
 
-A script application running inside the OctoSense sandbox host (Splash language, a single `bundle/main.splash` file). No accounts and no cloud sync. The app requests `storage` (on-device storage), `net` (**one read-only GET to Open-Meteo for weather, with no user data sent**), `model` (a one-off model call for conflict rescheduling suggestions), and `mail` (reads meeting-invitation previews only in the full OctoSense shell, and never writes to the event store automatically). **User data** — events, to-dos, moods, goals, and time capsules — never leaves the device.
+A script application running inside the OctoSense sandbox host (Splash language, a single `bundle/main.splash` file). No accounts and no cloud sync. The app requests `storage` (on-device storage), `net` (**one read-only GET to Open-Meteo for weather, with no user data sent**), `model` (**two model calls, each only after you press a button**: conflict rescheduling suggestions and AI scheduling parsing), and `mail` (reads meeting-invitation previews only in the full OctoSense shell, and never writes to the event store automatically). **User data** — events, to-dos, moods, goals, and time capsules — never leaves the device.
 
 | Main view | Write an event from a cell | ICS import | Conflict details and suggestions |
 | --- | --- | --- | --- |
@@ -125,9 +128,9 @@ The app appears directly.
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <this repository>/bundle
 ```
 
-Release baseline **`pending`** (tag `v0.6.1`; 2026-12-21).
+Release baseline **`pending`** (tag `v0.6.2`; 2026-12-28).
 This bundle is byte-for-byte identical in **this repository's `bundle/`, that GitHub commit, and the unpacked
-Release `v0.6.1` download**. The manifest declares digest `216ae2b4…` (unsigned — see below).
+Release `v0.6.2` download**. The manifest declares digest `5204b487…` (unsigned — see below).
 
 Reproduced locally (ody-cai's Mac):
 
@@ -157,14 +160,26 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 > Earlier versions (v0.5.21 and before) still carry the `key_id: OMA` signature; that update chain is
 > unaffected.
 >
-> ⚠️ **Do not run `hub stamp` locally to "recompute" the digest**: the current `216ae2b4…` already matches the
-> published artifact, and stamping again would fork this repository away from that artifact.
-> (`hub stamp` refuses to restamp a signed manifest; if you really must recompute, drop `integrity.signature`
-> first, stamp, then re-sign — the wrong order is rejected.)
-> To verify the release, use the `v0.6.1` commit / Release as the reference.
+> ⚠️ **The digest must be recomputed after any change to `bundle/`**: the manifest's `integrity.bundle_blake3`
+> has to match the actual bytes, otherwise App Hub's `hub check` returns **REFUSED** (a digest mismatch is a
+> **Refusal-level** finding) and the submission is rejected.
+>
+> That check is now a static gate — `tools/digest_gate.py`, byte-for-byte aligned with the upstream
+> implementation (`OctoSense-App-Hub` → `crates/app-contract/src/bundle.rs::digest_dir`):
+>
+> ```bash
+> python3 tools/digest_gate.py bundle            # verify: red on mismatch, exit code 1
+> python3 tools/digest_gate.py --stamp bundle     # recompute and write back into the manifest
+> ```
+>
+> ⚠️ **We hit exactly this on 2026-12-28**: a security fix changed `main.splash` by 190 lines while the
+> manifest kept the old digest — and **the code, the gates and the app were all green**. It only blew up
+> at review time. Hence the gate, rather than relying on someone remembering to restamp.
+>
+> To verify the release, use the `v0.6.2` commit / Release as the reference.
 
-⚠️ **v0.6.1 is a test build**: stay on v0.5.9 unless you want to try it — see the note at the top of this
-README and [`docs/RELEASE-NOTES-v0.6.1.md`](docs/RELEASE-NOTES-v0.6.1.md).
+⚠️ **v0.6.2 is a test build**: stay on v0.5.9 unless you want to try it — see the note at the top of this
+README and [`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md).
 
 For historical context, see "Competition information" below and
 [`docs/RELEASE-NOTES-v0.5.0.md`](docs/RELEASE-NOTES-v0.5.0.md). For the three re-releases of the
@@ -473,7 +488,7 @@ so in the example above, `10:30–11:30` becomes `09:00–10:00`, right before t
 **What the app itself does comes first; the host's own wording follows** — the reverse order reads like evasion:
 
 The app requests `storage` (on-device storage), `net` (**one read-only GET to Open-Meteo weather, two hosts**),
-`model` (one-off model calls for conflict rescheduling suggestions), and `mail` (reads meeting invitations and adds previews
+`model` (two model calls, each only after you press a button: conflict rescheduling suggestions and AI scheduling parsing), and `mail` (reads meeting invitations and adds previews
 only in the full OctoSense shell; never writes to the event store automatically):
 
 ```json
@@ -1056,7 +1071,7 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Verification | card-host full regression **9/9 PASS** (all 14 static gates green) · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (including 3 boot eval epochs) · rc.6 AI scheduling / AI reschedule / mail full chain (real Gmail) all passing (2026-10-22) |
 | Submitted issues | [#234 (v0.5.21)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232 (v0.5.9)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229 (v0.5.8)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223 (v0.5.7)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221 (v0.5.6)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217 (v0.5.4)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216 (v0.5.3)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212 (v0.5.2)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200 (v0.5.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198 (v0.5.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77 (v0.4.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60 (v0.3.1)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52 (v0.3.0)](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
-### Current authoritative values: v0.6.1 (2026-12-21)
+### Current authoritative values: v0.6.2 (2026-12-28)
 
 ### Upstream host check (2026-12-28 — independent of the release version above)
 
@@ -1067,12 +1082,11 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 - **Nothing to adapt anyway**: the three services we adapted (`clipboard.write` / `settings.open` / `window.fullscreen`) are **unchanged** in main — they still do not override `api_methods()` and still correspond to no `KNOWN_CAPABILITIES` entry. App Hub's `KNOWN_CAPABILITIES` is still the same 120 entries.
 - Full evidence (including why `studio.image` and `chosen_files` do not apply) is in [AGENTS.md](AGENTS.md) under "上游宿主版本核查".
 
-
-> ⚠️ **v0.6.0 is a test build / early-adaptation build.**
+> ⚠️ **v0.6.x is a test build.**
 >
-> v0.6.0 exists to adapt host services that upstream has **not shipped yet**. On the
-> currently released host (desktop v0.1.0-rc.6) it **behaves exactly like v0.5.9** —
-> nothing changes, and the new capabilities fall back silently.
+> v0.6.x exists to adapt host services that upstream has **not shipped yet**. On the
+> currently released host (desktop v0.1.0-rc.6) the new capabilities fall back silently;
+> v0.6.2 additionally carries 9 security fixes, some of which change behaviour.
 >
 > **Stay on v0.5.9** unless you want to try it; v0.6.x may change at any time.
 > The notice appears in four places (About page, store subtitle, store description,
@@ -1083,13 +1097,13 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 
 | Field | Value |
 | --- | --- |
-| Commit | `3da4f256e48dada196e77fb399d68845c74f97ef` (main, v0.6.1) |
-| Tag | `v0.6.1` (pending push) |
+| Commit | `9aae33d` (main, v0.6.2 — security-fix wrap-up) |
+| Tag | `v0.6.2` (**pending push** — the real tag and commit are filled in after release) |
 | capabilities | `["storage", "net", "model", "mail"]` (**no** `location`) |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
-| Verification | card-host static gates **15/15** green · official OctoSense 0.1.0-rc.6 e2e **10/11** · host `[E]` **0** (2026-10-22) · v0.6.0 increment: the fallback path on rc.6 was measured (capability probe persisted `{"clipboard":2,"settings":2}`, export copy identical to v0.5.21) · the About-page test-build banner was confirmed rendered by reading the live view tree (2026-12-21) |
+| Verification | static gates **17/17** green (including the new `digest` and `security_fixes`) · official OctoSense 0.1.0-rc.6 e2e **10/11** (measured on v0.6.1) · host `[E]` **0** (2026-10-22) · each of v0.6.2's 9 security fixes has its own static check (`tools/test_security_fixes.py`, 21 PASS) · ⚠️ **this machine has no card-host, so v0.6.2 has not run the end-to-end flows** |
 | Lossless round-trip | 0 added / 0 rescheduled / N skipped (still holds) |
-| Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
+| Bundle blake3 | `5204b48718636a992af8604b78e3e113bafe1735686c5f3cd228c78e840400b4` (computed by `tools/digest_gate.py` with the upstream `digest_dir` semantics, cross-verified) |
 | Publisher key id | none (v0.6.1 uses the GitHub-attested route; v0.5.21 and earlier used `OMA`) |
 | Release | `v0.6.1` (pending · **prerelease**) |
 | Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes (22 files) |

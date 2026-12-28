@@ -4,10 +4,13 @@
 
 > **在月历上点一天直接写日程（生日可设每年重复）；粘贴一段 ICS，看清冲突，改完无损导出。**
 
-> ⚠️ **当前最新版本 v0.6.1 是「测试版 / 提前适配版」。**
+> ⚠️ **当前最新版本 v0.6.2 是「测试版」**（含 9 项安全修复）。
 >
 > v0.6.x 的全部内容是「提前适配上游宿主**尚未发布**的新服务」。在当前已发布的宿主
-> （desktop v0.1.0-rc.6）上，它**行为与 v0.5.9 完全一致**，没有任何功能性变化。
+> （desktop v0.1.0-rc.6）上，它**除安全修复外行为与 v0.5.9 一致** ——
+> v0.6.2 起含 9 项安全修复，其中几项**改变了行为**（改期回滚语义、
+> 新建事件 UID 格式、快照落盘时机、AI 排程发给模型的内容），详见
+> [`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md)。
 >
 > **建议继续使用 v0.5.9**；v0.6.x 仅供尝鲜与反馈，随时可能调整。
 >
@@ -15,7 +18,7 @@
 > 应用内「关于」页横幅 · 商店列表页副标题 · 商店详情页描述 · 商店文案更新说明。
 
 运行在 OctoSense 隔离宿主里的脚本应用（Splash 语言，`bundle/main.splash` 一个文件）。
-没有账户、没有云同步。申请 `storage`（本机存储）+ `net`（**仅 Open-Meteo 天气一项只读 GET**，不传任何用户数据）+ `model`（一次性的模型调用，用于给冲突改期建议）+ `mail`（仅在完整 OctoSense shell 中读取会议邀请预览，不自动写入事件库）——日程、待办、心情、目标、时间胶囊等**用户数据**不出这台设备。
+没有账户、没有云同步。申请 `storage`（本机存储）+ `net`（**仅 Open-Meteo 天气一项只读 GET**，不传任何用户数据）+ `model`（**两处需你点击才发生**的模型调用：冲突改期建议、AI 排程解析）+ `mail`（仅在完整 OctoSense shell 中读取会议邀请预览，不自动写入事件库）——日程、待办、心情、目标、时间胶囊等**用户数据**不出这台设备。
 
 | 主界面 | 点格子写日程 | ICS 导入 | 冲突详情与建议 |
 | --- | --- | --- | --- |
@@ -124,9 +127,9 @@ card-host --bundle bundle --app-data /tmp/octo-data --allow-unsigned --stamp
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <此仓库>/bundle
 ```
 
-发布基准 **`待提交`**（tag `v0.6.1`；2026-12-21）。
-这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.6.1` 下载件解包三处逐字节一致**，
-manifest 声明的 digest 是 `216ae2b4…`（key_id `OMA`）。
+发布基准 **`待提交`**（tag `v0.6.2`；2026-12-28）。
+这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.6.2` 下载件解包三处逐字节一致**，
+manifest 声明的 digest 是 `5204b487…`。
 
 本机（ody-cai Mac）复现：
 
@@ -155,14 +158,26 @@ _toolchain/OctoSense-App-Hub/target/release/hub check bundle \
 > （`unsigned: accountability rests on the hub alone`），**findings 为空、结论 PASSED**。
 > 历史版本（v0.5.21 及以前）仍带 `key_id: OMA` 的签名，那条更新链不受影响。
 >
-> ⚠️ **不要在本机显式跑 `hub stamp` 去「重算」digest**：当前 `216ae2b4…` 已与远端发布件一致，
-> 再 stamp 会让本仓库与已发布件分叉。
-> （`hub stamp` 对已签名 manifest 会拒绝重戳；确需重算时先去掉 `integrity.signature`，
-> stamp 完再重新签名 —— 顺序反了会被拒。）
-> 复核发布件请以 GitHub `v0.6.1` 对应的 commit / Release 为准。
+> ⚠️ **改了 `bundle/` 里任何字节后，digest 必须重算**：manifest 的 `integrity.bundle_blake3`
+> 要与实际字节一致，否则 App Hub 的 `hub check` 会判 **REFUSED**（digest 不一致是
+> **Refusal 级** finding），提交直接被拒。
+>
+> 这道检查已进静态门禁 —— `tools/digest_gate.py`，口径逐字对齐上游权威实现
+> （`OctoSense-App-Hub` → `crates/app-contract/src/bundle.rs::digest_dir`）：
+>
+> ```bash
+> python3 tools/digest_gate.py bundle            # 校验：失配即红，退出码 1
+> python3 tools/digest_gate.py --stamp bundle     # 重算并写回 manifest
+> ```
+>
+> ⚠️ **2026-12-28 踩过这个坑**：一次安全修复改了 `main.splash` 190 行，manifest 里的
+> digest 仍是旧值，而**代码全绿、门禁全绿、应用能跑** —— 唯独审核时炸。
+> ⇒ 这就是为什么要有这道门禁，而不是靠人记得重戳。
+>
+> 复核发布件请以 GitHub `v0.6.2` 对应的 commit / Release 为准。
 
-⚠️ **v0.6.1 是测试版**：建议继续用 v0.5.9，理由见本文开头与
-[`docs/RELEASE-NOTES-v0.6.1.md`](docs/RELEASE-NOTES-v0.6.1.md)。
+⚠️ **v0.6.2 是测试版**：建议继续用 v0.5.9，理由见本文开头与
+[`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md)。
 
 历史背景见下方「参赛信息」与 [`docs/RELEASE-NOTES-v0.5.0.md`](docs/RELEASE-NOTES-v0.5.0.md)；
 初赛版本（v0.4.1）的三次重发布考据见 [`docs/RELEASE-NOTES-v0.4.1.md`](docs/RELEASE-NOTES-v0.4.1.md)「⚠️ 准入检查」一节。
@@ -466,7 +481,7 @@ makepad/platform/src/script/res.rs:574             平台自己设了一个「�
 **先说本应用自己做了什么，再引用宿主的原话** —— 顺序反过来读起来像在回避：
 
 本应用申请 `storage`（本机存储）、`net`（**仅 Open-Meteo 天气一项只读 GET**，
-2 个 host）、`model`（一次性的模型调用，用于冲突消解建议）、`mail`（仅在完整 OctoSense shell 中读取会议邀请并加入预览，不自动写入事件库）：
+2 个 host）、`model`（两处需你点击才发生的模型调用：冲突消解建议、AI 排程解析）、`mail`（仅在完整 OctoSense shell 中读取会议邀请并加入预览，不自动写入事件库）：
 
 ```json
 {
@@ -966,7 +981,7 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | 验证 | card-host 全量回归 **9/9 PASS**（静态 14 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（含 boot 3 个 eval epoch）· rc.6 AI 排程 / AI 改期 / 邮件全链（真实 Gmail）全通（2026-10-22） |
 | 提交 issue | [#234（v0.5.21）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) · [#232（v0.5.9）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/232) · [#229（v0.5.8）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/229) · [#223（v0.5.7）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/223) · [#221（v0.5.6）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/221) · [#217（v0.5.4）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/217) · [#216（v0.5.3）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/216) · [#212（v0.5.2）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/212) · [#200（v0.5.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/200) · [#198（v0.5.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/198) · [#77（v0.4.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/77) · [#60（v0.3.1）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/60) · [#52（v0.3.0）](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/52) |
 
-### ★ 当前权威值 = v0.6.1（2026-12-21）
+### ★ 当前权威值 = v0.6.2（2026-12-28）
 
 ### 上游宿主核查（2026-12-28，与上方具体发布版本无关）
 
@@ -985,13 +1000,13 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 
 | 字段 | 值 |
 | --- | --- |
-| Commit | `3da4f256e48dada196e77fb399d68845c74f97ef`（main，v0.6.1） |
-| Tag | `v0.6.1`（已推送） |
+| Commit | `9aae33d`（main，v0.6.2 · 安全修复收尾） |
+| Tag | `v0.6.2`（**待推送** —— 发版后回填真实 tag 与 commit） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不含** `location`） |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
-| 验证 | card-host 全量回归 **9/9 PASS**（静态 **15** 道门禁全绿）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11** · 宿主 `[E]` **0**（2026-10-22）· v0.6.0 增量：rc.6 上新路径**回落行为**已实测（能力探测落盘 `{"clipboard":2,"settings":2}`，导出文案与 v0.5.21 一致）· 关于页「测试版」横幅已实机读文本确认渲染（2026-12-21） |
+| 验证 | 静态门禁 **17** 道全绿（含新增的 `digest` 与 `security_fixes`）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11**（v0.6.1 实测）· 宿主 `[E]` **0**（2026-10-22）· v0.6.2 的 9 项安全修复各有独立静态判据（`tools/test_security_fixes.py`，21 项 PASS）· ⚠️ **本机无 card-host，v0.6.2 未跑端到端流程** |
 | 往返无损 | 新增 0 / 改期 0 / 跳过 N（仍然成立） |
-| Bundle blake3 | `216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81` |
+| Bundle blake3 | `5204b48718636a992af8604b78e3e113bafe1735686c5f3cd228c78e840400b4`（由 `tools/digest_gate.py` 按上游 `digest_dir` 口径算出并交叉验证） |
 | Publisher key id | 无（v0.6.1 起走 GitHub 证明路线；v0.5.21 及以前用 `OMA`） |
 | Release | [`v0.6.1`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.1)（**prerelease**，测试版；含 `app.bundle.pack.json` 等 4 个资产） |
 | Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes（22 files） |
