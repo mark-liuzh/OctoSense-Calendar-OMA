@@ -1,7 +1,7 @@
 # 审核问题答复 / Scan answers
 
-应用：`com.oma.octosense.calendar` · 版本 `0.6.0` · 队伍 OMA
-Bundle blake3：`216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d81`
+应用：`com.oma.octosense.calendar` · 版本 `0.6.2` · 队伍 OMA
+Bundle blake3：`5204b48718636a992af8604b78e3e113bafe1735686c5f3cd228c78e840400b4`
 
 ⚠️ **发布方身份说明（ADR 0002 / `publisher-github-v1`）**：本应用的发布证明由
 **GitHub Actions 对精确清单做 attestation** 提供，**不再使用发布者密钥**。
@@ -31,13 +31,13 @@ Bundle blake3：`216ae2b44cf953eeb0f9d73383a74076ca1cdbbb7d3db2656e1a76367f608d8
 | 「改完还能原样导出成规范的 ICS」 | `export_ics()` → `ui.entry.set_text` | RFC 5545，补 TZID / VALUE=DATE / Z 后缀 |
 | 「内置中国法定节假日与调休安排」 | `holiday_*` 常量表 + `festival_mode` | 2025 / 2026 两年，离线内置 |
 | 「待办 / 心情 / 目标 / 时间胶囊」 | `tab` 分区、`todo_*`、`mood_*`、`goal_*`、`capsule_*` | 六个分区，均在本机 |
-| 「除天气外不产生任何网络请求」 | `network.hosts` 只有 2 个 Open-Meteo 域；`sys.fetch` / `sys.weather` / `sys.geocodenum` 三处 | 见 Q3 |
+| 「除天气外不产生任何网络请求」 | `network.hosts` 只有 2 个 Open-Meteo 域；`sys.fetch` / `sys.weather` / `sys.geocodenum` 三处 | ⚠️ **v0.6.2 起这句已改**：除天气外，还有**两处需要用户主动点击才发生的模型请求**（见 Q3）。商店文案、PRIVACY.md、README 已同步改成「除天气与那两处你主动触发的模型请求外不产生任何网络请求」 |
 
-**⚠️ v0.6.0 是测试版，描述里明确写明了这一点**：`bundle/listing.json` 的
+**⚠️ v0.6.x 是测试版，描述里明确写明了这一点**：`bundle/listing.json` 的
 `subtitle` 以「【测试版】」开头，`description` 与 `release_notes` 开头都写明
 「建议继续使用更新前的稳定版本」。应用内「关于」页有同样的黄色横幅。
 「测试版」不是描述与应用行为不符 —— 在当前已发布的宿主 rc.6 上，
-v0.6.0 的行为与 v0.5.9 **完全一致**（新增能力全部静默回落）。
+v0.6.2 的行为与 v0.5.9 在**除安全修复外**完全一致（新增宿主能力全部静默回落）。
 
 ## Q2 — 商店信息的 platforms 与 category 适合这类应用吗？
 
@@ -52,19 +52,33 @@ v0.6.0 的行为与 v0.5.9 **完全一致**（新增能力全部静默回落）�
 
 ## Q3 — 授予的能力与应用可见的行为匹配吗？列出每一个宿主请求及其原因。哪些授权在界面上用不到？
 
-**匹配。** 全部 `host.request` 调用点（`bundle/main.splash`）：
+**匹配。** 全部 `host.request` 调用点（`bundle/main.splash`）。
+⚠️ **这里刻意引用函数名而不是行号** —— 行号在任何一次编辑后就会失效，
+2026-12-28 的安全修复改了 190 行，原来的行号引用全部漂移了。
 
-| 宿主服务 | 调用点 | 为什么需要 |
+| 宿主服务 | 调用点（函数） | 为什么需要 |
 |---|---|---|
-| `model.complete` | L2591、L4562 | 「请模型给方案」给冲突标题与时长出替代时段；AI 排程解析自然语言 |
-| `mail.accounts` | L3010 | 取账户 id（rc.6 的 `mail.list` 契约要求先传 account） |
-| `mail.list` | L3031 | 「邮件」按钮读取会议邀请并加入**预览** |
-| `clipboard.write` | L3774、L9194 | 导出 ICS 一键复制 / 分享包复制 |
-| `clipboard.write`（探测） | L4096 | 见下方说明 |
-| `settings.open`（探测） | L4121 | 见下方说明 |
-| `settings.open` | L4188 | 「去配置模型」跳到宿主 AI Providers 设置页 |
+| `model.complete` | `ask_model()` | 「请模型给方案」给冲突出替代时段。**发的是那条冲突的标题/权重/时长/规则建议 + 固定别名 `MOVER`（不是真实 UID）** |
+| `model.complete` | `parse_nl_schedule()` | AI 排程解析自然语言。**发的是你那句话经本地脱敏后的文本**（邮箱/URL/8 位以上连续数字串在本地替换为占位符，上限 200 字） |
+| `mail.accounts` | `read_mail_invites()` | 取账户 id（rc.6 的 `mail.list` 契约要求先传 account） |
+| `mail.list` | `read_mail_invites()` | 「邮件」按钮读取会议邀请并加入**预览** |
+| `clipboard.write` | `try_copy()` | 导出 ICS 一键复制 |
+| `clipboard.write` | `try_copy_shared()` | 分享包复制 |
+| `clipboard.write`（探测） | `probe_clipboard_cap()` | 见下方说明 |
+| `settings.open`（探测） | `probe_settings_cap()` | 见下方说明 |
+| `settings.open` | `open_ai_providers()` | 「去配置模型」跳到宿主 AI Providers 设置页 |
 
 **没有任何一项授权在界面上用不到。** 反过来，界面上的每个联网/模型功能都有对应授权。
+
+**⚠️ v0.6.2 的两处模型请求边界（安全修复后的实际行为，请重点复核）**：
+
+- `ask_model()` 发给模型的可动事件标识是**固定别名 `MOVER`**，真实 UID 只在本机回填。
+  修复前发的是真实 UID —— 而 UID 是共享权限的键，且可能含邮箱等识别信息。
+- `parse_nl_schedule()` 发的是**脱敏后**的文本，不是用户原句。
+  修复前发的是整句原文，与隐私说明不符。
+- 两处都**只在用户按下按钮后**发生，其余时间不产生任何模型请求。
+- 脱敏是本地规则过滤，**不等于匿名保证**（例如纯中文姓名不会自动打码）。
+  这一点已在 PRIVACY.md 里如实写明，并提示用户不要在那句话里写敏感信息。
 
 **⚠️ 两个能力探测调用是「刻意用不合规参数」的**，请审核时注意（这是本版的重点）：
 
@@ -109,7 +123,8 @@ v0.6.0 的行为与 v0.5.9 **完全一致**（新增能力全部静默回落）�
 - ⚠️ 有一处**必须说明**的例外，免得被误判：`bundle/main.splash` 里大量
   `//` 注释是**给开发者看**的工程说明（例如「⚠️ 绝不能传空文本探测」）。
   它们是源码注释，不进入运行时的任何面向用户的文本。
-- 模型交互（`model.complete`）的方向是：应用把**用户自己的**一条冲突标题与时长
+- 模型交互（`model.complete`）的方向是：应用把**用户自己**的那一条冲突信息
+  （标题/权重/时长/规则建议，标识用固定别名）或**用户自己那句话的脱敏版本**
   发给用户配置的模型，模型的回包要穿七道校验才能写入事件库。
   应用**不**向模型下发任何持久指令，也不让模型代替用户做决定。
 
@@ -130,8 +145,8 @@ v0.6.0 的行为与 v0.5.9 **完全一致**（新增能力全部静默回落）�
 
 理由（按重要性）：
 
-1. **v0.6.0 是测试版**，目标宿主服务尚未在已发布的 rc.6 上出现。
-   本版在 rc.6 上行为与 v0.5.9 完全一致，但请维护者在清单/商店展示上确认
+1. **v0.6.x 是测试版**，目标宿主服务尚未在已发布的 rc.6 上出现。
+   本版在 rc.6 上除安全修复外行为与 v0.5.9 一致，但请维护者在清单/商店展示上确认
    「测试版」标注是否合适 —— 我们已在 4 处标注（`subtitle` / `description` /
    `release_notes` / 应用内关于页横幅），且 `version_gate` 静态门禁盯着这 4 处同步。
 2. **两个能力探测调用需要复核**（Q3 已详述）。它们用**不合规参数**探测宿主服务，
@@ -139,12 +154,18 @@ v0.6.0 的行为与 v0.5.9 **完全一致**（新增能力全部静默回落）�
    你的审查预期。
 3. **mail 能力的实际使用面较窄**（只读会议邀请 → 预览 → 用户确认写入），
    值得复核是否与 `mail` capability 的声明相符。
+4. **v0.6.2 含 9 项安全修复，行为相对 v0.6.1 有实质变化**（改期回滚语义、
+   新建事件 UID 格式、快照落盘时机、AI 排程发送内容）。请按 v0.6.2 的字节复核，
+   不要沿用 v0.6.1 的结论。修复清单见 `docs/RELEASE-NOTES-v0.6.2.md`。
 
 **发布方已完成的检查**（细节见 `review/GATE.txt` / `GATE.json`）：
 
-- `hub check bundle --allow-unsigned --publisher-key OMA=…` → **PASSED**，findings 为空
-- `hub scan bundle --allow-unsigned --publisher-key OMA=…` → 7 个问题，本文件逐条作答
-- 静态门禁 **15 道全绿**（含新增的 `host_compat_gate`，专门盯 Q3 的两条探测规矩）
+- `hub check bundle --allow-unsigned` → **PASSED**，findings 为空
+  （由 `.github/workflows/admission-check.yml` 在 CI 里跑官方 hub 产出，
+  产物作为 artifact 上传 —— **不由手工编造**）
+- `hub scan bundle --packet` → 7 个问题，本文件逐条作答
+- 静态门禁 **17 道全绿**（新增 `digest_gate` 盯 bundle 摘要一致性、
+  `security_fixes` 盯 9 项安全修复不被回退；`host_compat_gate` 盯 Q3 的两条探测规矩）
 - ICS 往返无损判定：导出文本原样再导入仍为「新增 0 / 改期 0 / 跳过 N」
 - 权限声明零新增（`capabilities` 与 `network.hosts` 与 v0.5.9 相同）
 

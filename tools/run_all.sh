@@ -42,6 +42,10 @@ echo "=================================================================="
 echo
 echo "######## 阶段 1/2 · 静态自检 ########"
 static_gate
+# ⚠️ 这里的清单必须与 tools/_env.sh 的 static_gate **逐处一致** ——
+#   两处清单各写各的，就会出现「A 处加了门禁、B 处没加」的假绿
+#   （2026-12-28 新增 digest / security_fixes 时踩过这个坑的同类风险）。
+#   参数形式不同：splash 类门禁收 main.splash，digest 门禁收 bundle 目录。
 for t in brace quotes toplevel deps paintfix btnfocus cellhover fncalls version_gate; do
   printf '  %-10s ' "$t"
   if out=$("$PY" "$ROOT/tools/$t.py" "$ROOT/${BUNDLE:-bundle}/main.splash" 2>&1); then
@@ -52,6 +56,22 @@ for t in brace quotes toplevel deps paintfix btnfocus cellhover fncalls version_
     exit 1
   fi
 done
+printf '  %-10s ' "digest"
+if out=$("$PY" "$ROOT/tools/digest_gate.py" "$ROOT/${BUNDLE:-bundle}" 2>&1); then
+  echo "PASS"
+else
+  echo "FAIL"
+  printf '%s\n' "$out" | tail -10
+  exit 1
+fi
+printf '  %-10s ' "security"
+if out=$("$PY" "$ROOT/tools/test_security_fixes.py" "$ROOT/${BUNDLE:-bundle}/main.splash" 2>&1); then
+  echo "PASS"
+else
+  echo "FAIL"
+  printf '%s\n' "$out" | tail -10
+  exit 1
+fi
 
 if [ "$FAST" = 1 ]; then
   echo
