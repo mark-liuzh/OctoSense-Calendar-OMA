@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 疑似安全问题 / Security report
+    url: https://github.com/mark-liuzh/OctoSense-Calendar-OMA/blob/main/SECURITY.md
+    about: 不要在公开 issue 里贴漏洞细节。详见 SECURITY.md 的上报方式与脱敏红线。
+  - name: 上游宿主（App Hub / card-host）的问题
+    url: https://github.com/OctoSense-org/OctoSense-App-Hub/issues
+    about: 如果问题出在宿主、商店或准入检查本身（而不是这个日历应用），请报给上游。
+  - name: 如何构建 OctoSense 应用
+    url: https://github.com/OctoSense-org/OctoSense-App-Flow/issues
+    about: 想学怎么写 OctoSense 应用、用什么 API、去哪问，请到 App Flow 仓库。

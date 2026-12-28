@@ -1321,6 +1321,14 @@ let CAPS_FILE  = "capsules.json"  // 时间胶囊 [{uid,text,unlock,opened}]
 //   ② 条数闸（解析后）：体积够小、但 VEVENT 极短时仍可能解析出极多条。
 let ICS_MAX_BYTES  = 262144       // 256 KiB
 let ICS_MAX_EVENTS = 2000         // 单次导入解析出的事件数
+// ★ 2026-12-28（AI Scan #1 / CWE-407）：冲突分析的工作上限。
+//   256 KiB / 2000 条事件允许攻击者塞进数百条同时间槽事件：
+//   find_conflicts 的两重循环会物化 O(n²) 个重叠对，build_advice 又对每一对
+//   全表扫描找空档；confirm_import 一旦落库，load() 启动即重扫 ⇒ 沙箱指令预算耗尽，
+//   用户连删掉恶意日历都做不到。三道上限把最坏情况钉死在常数级。
+let MAX_CONFLICT_PAIRS = 200      // 最多物化 200 个冲突对
+let MAX_ADVICE_ITEMS   = 60       // 最多生成 60 条改期建议
+let MAX_SLOT_SCANS     = 64       // 单条建议最多试 64 个候选起点（09:00-21:00 共 49 个）
 // ★ 2026-10-04「时光日记」新增：当天天气（自己记）。
 //   ⚠️⚠️ 2026-10-04 联网改造：manifest 已加 `net` 能力 + 三个 open-meteo 域名，
 //      宿主实测 `capabilities {"net","storage"}` / `hosts {api.open-meteo.com, ...}`。
@@ -2226,12 +2234,14 @@ fn overlap_minutes(a, b) {
 }
 
 
-// 找出所有两两冲突。n 很小，O(n²) 足够。
+// 找出两两冲突（最多 MAX_CONFLICT_PAIRS 对，防恶意 ICS 把 O(n²) 物化打满指令预算）。
+// 超出上限时停止扫描，界面仍报告「发现 N 处冲突」，只是不再展开更多建议对。
 fn find_conflicts(list) {
     let out = []
     let n = list.len()
     if n < 2 { return out }
     for i in 0..n {
+        if out.len() >= MAX_CONFLICT_PAIRS { break }
         for j in (i + 1)..n {
             let a = list[i]
             let b = list[j]
@@ -2239,6 +2249,7 @@ fn find_conflicts(list) {
             if b.status == "CANCELLED" { continue }
             if overlaps(a, b) {
                 out.push({ a: i, b: j, minutes: overlap_minutes(a, b) })
+                if out.len() >= MAX_CONFLICT_PAIRS { break }
             }
         }
     }
@@ -2248,6 +2259,8 @@ fn find_conflicts(list) {
 
 // 在候选事件的当天，找最多 max_n 个 ≥ dur 分钟且不与任何事件冲突的空档。
 // 搜索窗口：09:00 起，按 15 分钟步进，到 21:00 止。
+// ★ 先按「绝对时间区间与当天相交」预筛当日事件，再逐候选扫，
+//   避免每个候选起点都扫全库 2000 条（CWE-407）。
 fn propose_slots(candidate, list, dur, max_n) {
     let out = []
     let day = candidate.d8_num
@@ -2256,14 +2269,27 @@ fn propose_slots(candidate, list, dur, max_n) {
     let day_end = 21 * 60
     if dur > day_end - day_start { dur = day_end - day_start }
 
+    let day_s = day * 1440
+    let day_e = day_s + 1440
+    let day_evs = []
+    for k in list.len() {
+        let ev = list[k]
+        if ev.status == "CANCELLED" { continue }
+        if abs_end(ev) <= day_s { continue }
+        if abs_start(ev) >= day_e { continue }
+        day_evs.push(ev)
+    }
+
     let t = day_start
+    let scans = 0
     while t + dur <= day_end {
-        let slot_s = day * 1440 + t
+        scans = scans + 1
+        if scans > MAX_SLOT_SCANS { break }
+        let slot_s = day_s + t
         let slot_e = slot_s + dur
         let clash = false
-        for k in list.len() {
-            let ev = list[k]
-            if ev.status == "CANCELLED" { continue }
+        for k in day_evs.len() {
+            let ev = day_evs[k]
             if abs_start(ev) == slot_s && abs_end(ev) == slot_e { continue }
             if slot_e <= abs_start(ev) { continue }
             if abs_end(ev) <= slot_s { continue }
@@ -2290,7 +2316,9 @@ fn propose_slot(candidate, list, dur) {
 // 同权重时移动较晚开始的那个（保守：先动后加进来的）。
 fn build_advice(conflicts, list) {
     let out = []
-    for i in conflicts.len() {
+    let n = conflicts.len()
+    if n > MAX_ADVICE_ITEMS { n = MAX_ADVICE_ITEMS }
+    for i in n {
         let c = conflicts[i]
         let a = list[c.a]
         let b = list[c.b]
@@ -2435,6 +2463,9 @@ let AI_TASK = "你在帮一个日历应用解决时间冲突。规则引擎已�
 let AI_TIMEOUT_SEC = 30
 let ai_timer = nil
 let ai_token = 0        // 每次请求自增；回调/超时都靠它判断「是不是同一次」
+// ★ AI Scan #5 / CWE-200：发给模型的「可动事件标识」用匿名别名，
+//   真实 UID（可能含邮箱等识别信息，且是共享权限的键）绝不外发。
+let AI_MOVER_ALIAS = "MOVER"
 
 
 // 闸 1-5：校验模型给的方案。返回 nil 表示通过，返回字符串表示拒绝原因。
@@ -2454,8 +2485,9 @@ fn ai_verify(p) {
     if !(e > s) { return "结束时刻必须晚于开始时刻" }
     if advice.len() == 0 { return "当前没有待处理的冲突" }
     let a = advice[0]
-    // 闸 2 身份：只能动规则引擎判定为「可动」的那条
-    if p.mover != a.mover { return "只能移动规则引擎判定可动的那条" }
+    // 闸 2 身份：只能动规则引擎判定为「可动」的那条。
+    // 模型侧只看到匿名别名 AI_MOVER_ALIAS，本地还原成真实 UID 后再过闸。
+    if p.mover != AI_MOVER_ALIAS && p.mover != a.mover { return "只能移动规则引擎判定可动的那条" }
     // 闸 3 日期
     let day = "" + p.day
     if day.len() != 8 { return "日期必须是 8 位" }
@@ -2488,12 +2520,26 @@ fn ai_verify(p) {
 
 
 // 闸 6：用户点「采纳模型方案」才写入。
+// ★ AI Scan #7 / CWE-367：方案生成到点击采纳之间日历可能已变化（检查-使用竞态）。
+//   ① 写入前按当前事件库重跑 ai_verify(闸 1-5)，不再信任生成时刻的结论；
+//   ② 回滚只恢复到「这次采纳前」的内存副本，绝不调用 undo_last()
+//      —— 后者回滚到上一次导入的快照，会连带抹掉导入后新建的所有事件。
 fn apply_model_plan() {
     if ai_state != 2 || ai_plan == nil {
         set_status_warn("还没有可采纳的模型方案")
         return
     }
     let p = ai_plan
+    let bad = ai_verify(p)
+    if bad != nil {
+        ai_state = 3
+        ai_plan = nil
+        ai_reject = "日历已变化：" + bad
+        set_status_warn("日历已变化，方案已失效 · 请重新生成或改用规则建议")
+        sync_conflict()
+        return
+    }
+    let backup = events.to_json()
     let before = conflicts.len()
     let n = reschedule(p.mover, p.day, p.start, p.end)
     if n == 0 {
@@ -2509,11 +2555,13 @@ fn apply_model_plan() {
     // v0.5.3：自动监控 + 改期后重扫
     maybe_rescan()
     // 闸 7 复核：应用后冲突必须减少。没减少说明方案其实没解决问题 ——
-    // 这时回滚，绝不留下一个「改了但没用」的状态。
+    // 精确回滚到本次采纳前的状态，绝不碰导入快照。
     if conflicts.len() >= before {
-        undo_last()
+        let restored = backup.parse_json()
+        if restored != nil { events = restored }
+        save()
         maybe_rescan()
-        set_status_warn("模型方案没有减少冲突，已自动回滚 · 仍可改用规则建议")
+        set_status_warn("模型方案没有减少冲突，已自动撤回本次改期 · 仍可改用规则建议")
         ai_state = 3
         ai_plan = nil
         ai_reject = "应用后冲突未减少"
@@ -2596,7 +2644,7 @@ fn ask_model() {
             固定事件权重: a.keeper_label
             可动事件: a.mover_summary
             可动事件权重: a.mover_label
-            可动事件标识: a.mover
+            可动事件标识: AI_MOVER_ALIAS
             重叠分钟: a.minutes
             可动事件时长分钟: a.dur
             规则引擎建议: a.why
@@ -2640,6 +2688,18 @@ fn ask_model() {
             sync_conflict()
             return
         }
+        // ★ AI Scan #7 / CWE-367：请求发出后日历可能已经变了（导入 / 改期 / 回滚）。
+        //   若当前规则引擎锁定的可动事件不再是发起请求时那一条，方案整体作废。
+        if advice.len() == 0 || advice[0].mover != a.mover || advice[0].day != a.day {
+            ai_state = 3
+            ai_plan = nil
+            ai_why = ""
+            ai_keep_why = ""
+            ai_reject = "日历已变化，请重新生成方案"
+            set_status_warn("日历已变化 · 旧方案已作废，请重新请模型给方案")
+            sync_conflict()
+            return
+        }
         let o = r.data.output
         // 闸 1-5 在这里跑。模型说的时段先过闸，不合规则当场退回。
         let bad = ai_verify(o)
@@ -2654,8 +2714,9 @@ fn ask_model() {
             sync_conflict()
             return
         }
+        // 模型只见别名，真实 UID 只在本机回填，绝不外发。
         ai_plan = {
-            mover: o.mover,
+            mover: a.mover,
             day: substr("" + o.day, 0, 8),
             // ★ rc.6: parse_json 解析出的 integer 已是 number，.to_f64() 会报
             //   "method to_f64 not found on number"，直接赋值即可。
@@ -2742,7 +2803,10 @@ fn export_ics(list) {    let out = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//
             out = out + fold_line("DESCRIPTION:" + escape_value(e.description)) + "\r\n"
         }
         if e.organizer != "" {
-            out = out + fold_line("ORGANIZER:" + e.organizer) + "\r\n"
+            // ★ AI Scan #4 / CWE-93：ORGANIZER 曾绕过 escape_value 原样输出，
+            //   来自邮件发件人的 CR/LF（含 RFC 2047 编码名解出的换行）可注入
+            //   任意 ICS 行。与 SUMMARY / DESCRIPTION 一样统一转义。
+            out = out + fold_line("ORGANIZER:" + escape_value(e.organizer)) + "\r\n"
         }
         if e.rrule != "" {
             out = out + fold_line("RRULE:" + e.rrule) + "\r\n"
@@ -2819,13 +2883,13 @@ fn set_status_warn(t) {
 }
 
 
-// 有没有可回滚的快照。快照在每次解析时落盘（save_snapshot），
-// 少于 2 份就没有「上一步」可回。
+// 有没有可回滚的快照。快照在每次**确认写入**前落盘（save_snapshot），
+// 至少一份就有「上一步」可回，包括首次导入前那份空库。
 fn can_rollback() {
     if !fs.exists(SNAP_FILE) { return false }
     let v = fs.read(SNAP_FILE).parse_json()
     if v == nil { return false }
-    return v.len() >= 2
+    return v.len() >= 1
 }
 
 
@@ -2864,7 +2928,10 @@ fn sync_conflict() {
             ui.ai_alt_line.set_text("")
         } else if ai_state == 2 {
             ui.ai_label.set_text("模型方案（尚未写入）")
-            ui.ai_line.set_text(a.day + " " + pretty_time(ai_plan.start) + "-" + pretty_time(ai_plan.end))
+            // ★ AI Scan #6 / CWE-451：必须显示**模型方案自己的日期**（ai_plan.day），
+            //   不能显示原冲突事件日期 a.day —— 模型允许把事件挪到 -1..+7 天，
+            //   旧写法会让预览日期与实际写入日期不一致，用户批准的是另一天。
+            ui.ai_line.set_text(ai_plan.day + " " + pretty_time(ai_plan.start) + "-" + pretty_time(ai_plan.end))
             ui.ai_alt_line.set_text(ai_why)
         } else if ai_state == 3 {
             if ai_reject == "" {
@@ -3182,10 +3249,26 @@ fn scan_mail_iso(s) {
     return ""
 }
 
+// ★ AI Scan #4 / CWE-93：邮件发件人是不可信输入，先剥掉 CR/LF，
+//   再优先取 RFC 5322 的 <邮箱地址>，避免显示名把换行带进 ICS ORGANIZER。
+fn clean_sender(s) {
+    let v = "" + s
+    v = v.replace(regex("\r", "g"), " ")
+    v = v.replace(regex("\n", "g"), " ")
+    let at = v.search("<")
+    let gt = v.search(">")
+    if at >= 0 && gt > at {
+        let addr = substr(v, at + 1, gt)
+        if addr != "" { return addr }
+    }
+    return v
+}
+
+
 fn parse_mail_event(subject, sender, date, time) {
     let ev = new_event()
     ev.summary = subject
-    ev.organizer = sender
+    ev.organizer = clean_sender(sender)
     ev.status = "CONFIRMED"
     // 默认使用「关注日」当天 09:00-10:00
     let d8 = focus_d8
@@ -3224,8 +3307,7 @@ fn add_mail_preview(idx) {
     let time = "" + m.time
     // date 传空串：让 parse_mail_event 回退到从主题解析 YYYY-MM-DD / M月D日。
     let ev = parse_mail_event(sub, sender, "", time)
-    new_seq = new_seq + 1
-    ev.uid = "mail-" + ev.d8 + "-" + ("" + new_seq)
+    ev.uid = "mail-" + ev.d8 + "-" + ("" + ipart(time_now())) + "-" + ("" + next_uid_seq())
     // ★★ 数据安全（2026-10-21 rc.6 实测踩坑）：confirm_import 是 events = merged
     //   全量替换；merged 为空时只 push 邮件事件，点「写入」会把事件库冲成只剩
     //   这一条。先以事件库为底逐条拷入再追加，与 ICS 导入的合并语义对齐。
@@ -3305,6 +3387,27 @@ fn sync_confirm() {
 
 fn save() {
     fs.write(KEYS_FILE, events.to_json())
+}
+
+
+// ★ AI Scan #3 / CWE-386：new_seq 原先每次启动从 0 开始，
+//   重启后第一条新建事件会复用旧 UID（如 manual-20261228-1），
+//   导致旧事件的共享标记 / 改期 / 历史记录误配到新事件上。
+//   现在序号跨重启落盘，并与整数秒时间戳组合，避免与导入的 UID 撞号。
+fn load_uid_seq() {
+    if fs.exists(SEQ_FILE) {
+        let v = fs.read(SEQ_FILE).parse_json()
+        if v != nil && v.seq != nil {
+            if v.seq >= new_seq { new_seq = v.seq }
+        }
+    }
+}
+
+
+fn next_uid_seq() {
+    new_seq = new_seq + 1
+    fs.write(SEQ_FILE, "{\"seq\":" + ("" + new_seq) + "}")
+    return new_seq
 }
 
 
@@ -3833,6 +3936,7 @@ fn load() {
     // ★ 2026-10-01：先定「关注日」= 今天，再读旁路存储（待办/心情/目标/胶囊/共享）。
     init_focus()
     load_aux()
+    load_uid_seq()
     // ★ v0.5.5：读回事件详情笔记。
     load_notes()
     // ★ v0.5.6：读回事件版本历史与自动排布集合。
@@ -3905,6 +4009,9 @@ fn confirm_import() {
         set_status_warn("没有待写入的内容")
         return
     }
+    // ★ AI Scan #8 / CWE-459：只在这条确认写入链路保存「写入前」快照；
+    //   预览阶段绝不落盘，取消预览也不会留下敏感事件副本。
+    save_snapshot(events)
     events = merged
     save()
     ui.entry.set_text("")
@@ -4483,9 +4590,8 @@ fn apply_ai_schedule() {
         }
     } else {
         // 新建事件
-        new_seq = new_seq + 1
         let ev = new_event()
-        ev.uid = "ai-" + d.d8 + "-" + ("" + new_seq)
+        ev.uid = "ai-" + d.d8 + "-" + ("" + ipart(time_now())) + "-" + ("" + next_uid_seq())
         ev.summary = d.summary
         ev.dtstart = d.d8 + "T" + clock_compact(d.start) + "00"
         ev.dtend = d.d8 + "T" + clock_compact(d.end) + "00"
@@ -4539,6 +4645,36 @@ fn toggle_ai_schedule() {
 }
 
 
+// ★ AI Scan #9 / CWE-200：AI 排程会把用户输入的自然语言发给模型。
+//   发出前做本地脱敏（邮箱 / URL / 长数字串）并限长，且与 PRIVACY.md 的口径一致：
+//   不把用户整句话原样外发、不隐藏这一事实。
+let AI_SCHED_MAX_CHARS = 200
+
+fn redact_for_model(text) {
+    let s = "" + text
+    s = s.replace(regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+", "g"), "[邮箱]")
+    let parts = s.split(" ")
+    let out = ""
+    for i in parts.len() {
+        let w = parts[i]
+        let clean = w
+        if w.search("://") >= 0 {
+            clean = "[链接]"
+        } else {
+            let cs = w.to_chars()
+            let digits = 0
+            for k in cs.len() {
+                if cs[k] >= 48 && cs[k] <= 57 { digits = digits + 1 }
+            }
+            if digits >= 8 && digits == cs.len() { clean = "[数字]" }
+        }
+        if out != "" { out = out + " " }
+        out = out + clean
+    }
+    return out
+}
+
+
 // 请求模型解析自然语言日程。模型只返回结构化草稿，不直接写事件库。
 fn parse_nl_schedule() {
     let text = ui.ai_in.text().trim()
@@ -4547,6 +4683,12 @@ fn parse_nl_schedule() {
         refresh_all()
         return
     }
+    if text.len() > AI_SCHED_MAX_CHARS {
+        set_status_warn("这句话太长了（上限 200 字）· 请精简后再解析")
+        refresh_all()
+        return
+    }
+    let safe_text = redact_for_model(text)
     ai_sched_text = text
     ai_sched_state = 1
     ai_sched_err = ""
@@ -4561,7 +4703,8 @@ fn parse_nl_schedule() {
 
     host.request("model.complete", {
         task: prompt
-        input: { user_text: text, today: today8(), weekday: focus_weekday() }
+        // 只发脱敏后的这一句话 + 当天日期，不携带事件库、快照或任何其它本地数据
+        input: { user_text: safe_text, today: today8(), weekday: focus_weekday() }
         schema: {
             type: "object"
             // ★ 2026-10-22 rc.6 实测：宿主构造的输出对象**读缺失键直接抛**
@@ -4698,9 +4841,8 @@ fn todo_schedule(k) {
         refresh_all()
         return
     }
-    new_seq = new_seq + 1
     let ev = new_event()
-    ev.uid = "todo-" + slot.d8 + "-" + ("" + new_seq)
+    ev.uid = "todo-" + slot.d8 + "-" + ("" + ipart(time_now())) + "-" + ("" + next_uid_seq())
     ev.summary = t.text
     ev.dtstart = slot.d8 + "T" + clock_compact(slot.start) + "00"
     ev.dtend = slot.d8 + "T" + clock_compact(slot.end) + "00"
@@ -5036,7 +5178,10 @@ fn cancel_import() {
 }
 
 
-// 快照：保留最近几次导入前的状态，便于回滚（评审要求的"失败/空状态"友好）
+// 快照：保留最近几次**确认写入前**的状态，便于回滚（评审要求的"失败/空状态"友好）。
+// ★ AI Scan #8 / CWE-459：快照只在 confirm_import() 真正落库时写，
+//   绝不在 start_import() 预览阶段落盘 —— 否则用户取消预览后，
+//   未确认的敏感事件仍留在 snapshots.json，并可能被后续一次回滚恢复进事件库。
 fn save_snapshot(list) {
     let snaps = []
     if fs.exists(SNAP_FILE) {
@@ -5064,16 +5209,8 @@ fn undo_last() {
         set_status_warn("没有可回滚的快照")
         return
     }
-    // 用倒数第 2 份（倒数第 1 份是刚才导入后的状态）
-    let target = snaps.len() - 2
-    if target < 0 {
-        events = []
-        save()
-        maybe_rescan()
-        set_status_ok("已清空事件库")
-        refresh_all()
-        return
-    }
+    // 每份快照存的是「那次确认写入前」的事件库，因此直接恢复最后一份即可。
+    let target = snaps.len() - 1
     events = snaps[target].data
     save()
     maybe_rescan()
@@ -5146,8 +5283,7 @@ fn start_import() {
     updated = r.updated
     skipped = r.skipped
 
-    // 存快照，支持回滚
-    save_snapshot(merged)
+    // 预览阶段不写入本地快照文件（快照只由 confirm_import 负责）
 
     // 有警告时状态条优先报原因：一行放不下「统计 + 具体错误」两套信息，
     // 而用户此刻更需要知道「为什么少了几个事件」。
@@ -5963,11 +6099,10 @@ fn save_new() {
         refresh_all()
         return
     }
-    new_seq = new_seq + 1
     let ev = new_event()
-    // uid 里带序号而不是时间戳：没有取当前时间的能力（见 new_event 的注释），
-    // 而 uid 是 ICS 往返里「同一个事件」的判据，撞号会让两次导入互相合并。
-    ev.uid = "manual-" + d8 + "-" + ("" + new_seq)
+    // uid 带「整数秒 + 跨重启递增序号」：撞号会让两次导入互相合并、
+    // 或把旧事件的共享/历史误配到新事件（见 load_uid_seq）。
+    ev.uid = "manual-" + d8 + "-" + ("" + ipart(time_now())) + "-" + ("" + next_uid_seq())
     ev.summary = title
     // 全天事件：DTSTART;VALUE=DATE，**不写 DTEND**。
     //   RFC 5545 里全天事件无 DTEND 就等于「一天」；而算 DTEND 需要「日期 +1 天」，
@@ -6456,8 +6591,9 @@ let wx_city_pending = ""
 // ── 新建日程（2026-09-30 用户要求：「为什么日期不能点开」「我想在某一天写我要做什么」）──
 let new_open = false       // 新建日程面板
 let new_repeat = 0         // 重复档位：0 不重复 / 1 每天 / 2 每周 / 3 每月 / 4 每年
-// uid 计数。**不能靠时钟** —— 本应用没有取当前时间的能力（见 new_event 的说明），
-// 靠 events.len() 会重复（删掉一个再建一个就撞号），所以用一个只增不减的序号。
+// uid 计数：靠 events.len() 会重复（删掉一个再建一个就撞号），
+// 所以用一个只增不减、并跨重启落盘的序号（★ AI Scan #3 / CWE-386）。
+let SEQ_FILE = "uid_seq.json"     // {seq: N}，跨重启保留，防止新事件复用旧 UID
 let new_seq = 0
 // 当前选中的格子下标（0..41；-1 = 没选中）。只在「新建面板开着」时有意义。
 // 它同时是**画布上高亮哪一格**的唯一依据（cell_bg / cell_num 都读它）。
@@ -9116,8 +9252,13 @@ fn cap_slot_del_label(k) {
             //    没有任何写入通道），所以实时互通做不到。这里做的是「共享范围控制」——
 //    把哪些事件标为愿意对外分享，导出时只导出这些（隐私留在本机）。
 //    这是离线能做到的最大诚实版本；实时互通列入后续计划。
+// ★ AI Scan #2 / CWE-863：共享集合用 "|uid|" 子串分隔。
+//   导入的 ICS UID 是原样接受的不可信输入：若 UID 含 "|"，
+//   例如 "public|manual-20261228-1"，"|" + uid + "|" 会拆成多个 token，
+//   给未授权的私有事件预埋共享权限。含 "|" 的 UID 一律视为未授权。
 fn is_shared(uid) {
     if uid == "" { return false }
+    if uid.search("|") >= 0 { return false }
     if shared.search("|" + uid + "|") >= 0 { return true }
     return false
 }
@@ -9140,6 +9281,8 @@ fn share_label() {
 fn share_all() {
     let s = ""
     for i in events.len() {
+        // 跳过含 "|" 的 UID，避免一条记录写出多个共享 token（同上 CWE-863）
+        if events[i].uid.search("|") >= 0 { continue }
         s = s + "|" + events[i].uid
     }
     if s != "" { s = s + "|" }
@@ -11750,7 +11893,7 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
             draw_bg +: {color: c_paper}
             ai_sched_title := Label{text: "AI 排程" draw_text.color: c_ink
                 draw_text.text_style: theme.font_bold{font_size: 13}}
-            ai_sched_hint := Label{width: Fill text: "用一句话说出日程，例如「明天下午两点开会」" draw_text.color: c_ink3
+            ai_sched_hint := Label{width: Fill text: "说日程 · 会发给模型，勿写邮箱/电话（本地脱敏）" draw_text.color: c_ink3
                 draw_text.text_style: theme.font_regular{font_size: 11}}
             ai_in := TextInput{width: Fill height: 42 empty_text: "下周三下午三点和张总开会，提前半小时提醒"
                 draw_bg +: {color: c_card color_hover: c_card color_focus: c_card color_empty: c_card
@@ -12105,7 +12248,7 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
                 RoundedView{width: Fill height: Fit flow: Down spacing: 3 draw_bg +: {color: c_card}
                     Label{text: "OctoSense 日历" draw_text.color: c_ink draw_text.text_style: theme.font_bold{font_size: 15}}
                     Label{width: Fill text: "队伍 OMA · ody-cai / mark-liuzh" draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 12}}
-                    Label{width: Fill text: "版本 0.6.1 · Apache-2.0" draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
+                    Label{width: Fill text: "版本 0.6.2 · Apache-2.0" draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
                 }
             }
             Hr{draw_bg +: {color: c_line border_size: 0.0 height: 1.0}}
@@ -12117,9 +12260,9 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
             //   Fit 会自己撑开，不会裁。
             RoundedView{width: Fill height: Fit flow: Down spacing: 4
                 draw_bg +: {color: c_warn_s border_radius: 8.0 border_size: 1.0 border_color: c_warn}}
-                Label{width: Fill text: "测试版 v0.6.1（提前适配版）"
+                Label{width: Fill text: "测试版 v0.6.2（提前适配版）"
                     draw_text.color: c_warn draw_text.text_style: theme.font_bold{font_size: 12}}
-                Label{width: Fill text: "本版是为了提前适配更新版宿主而发的测试版，功能与行为在当前宿主上与旧版一致。"
+                Label{width: Fill text: "本版包含 9 项安全修复；在当前宿主上除安全修复外与旧版一致。"
                     draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 11}}
                 Label{width: Fill text: "建议继续使用更新前的稳定版本；本版仅供尝鲜与反馈，随时可能调整。"
                     draw_text.color: c_ink2 draw_text.text_style: theme.font_regular{font_size: 11}}
@@ -12135,7 +12278,7 @@ ScrollYView{width: Fill height: Fill flow: Down draw_bg +: {color: c_paper}
                 draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
             Label{width: Fill text: "net 只连 Open-Meteo 两个域：取天气，以及把你输入的城市名换成坐标；不做自动定位。"
                 draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
-            Label{width: Fill text: "model 只在你点「请模型给方案」时，把这一条冲突的标题与时长发给你自己配置的 AI 提供方；改期要你点「采纳」才写入，判定与校验都在本机。"
+            Label{width: Fill text: "model 只在你点时调用：冲突改期发标题/时长/规则建议（不含 UID），AI 排程发本地脱敏的一句话；都要你确认才写入。"
                 draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}
             Label{width: Fill text: "mail 只在完整 OctoSense shell 中可用：点击「邮件」读取会议邀请并加入预览，不会自动写入事件库。"
                 draw_text.color: c_ink3 draw_text.text_style: theme.font_regular{font_size: 11}}

@@ -496,7 +496,7 @@ Here is where each capability is used, what it sends, and when:
 | --- | --- | --- | --- |
 | `storage` | Event store, weather cache, import snapshots, selected weather city | **Nothing** | On-device only, at all times |
 | `net` | Weather on month cells (`sys.weather`, fetched per day, cached locally after one cold start); translating a typed city name to coordinates (`sys.geocodenum`) | Weather: coordinates and date; city change: **only the city name the user typed**. **No event fields in either case** | Weather on the first cold start; city change only when the user presses Apply; offline falls back to the last cache |
-| `model` | "Ask the model for a plan" in conflict details | **Only that conflict's title and duration** (never location, description, attendees, or attachments) | Only after the user presses that button |
+| `model` | "Ask the model for a plan" in conflict details; "Parse" in the AI scheduling panel | Reschedule: **only that conflict's titles/weights/duration/rule suggestion** (anonymous placeholder instead of real UID; never location, description, attendees, or attachments). AI scheduling: **your sentence after local redaction** (email/URL/long digit runs stripped, ≤200 chars) | Only after the user presses the corresponding button |
 | `mail` | The **Mail** button in the import panel: reads meeting-invitation mail and adds it to the preview | **Available only in the full OctoSense shell**; reads subject / sender / date / time, not the body; **never writes to the event store automatically** | Only after the user presses **Mail**; `card-host` has no such service and degrades gracefully |
 
 Four hard commitments, each with a matching code path and test:
@@ -637,8 +637,12 @@ tools/                  Development and test tools (not part of the app runtime)
 seed.ics                Baseline test data (3 events covering three time formats)
 conflict.ics            Conflict test data (overlaps seed by 30 minutes)
 edge.ics                Edge test data (RRULE / EXDATE / RDATE / escapes / folded lines)
-.github/workflows/
-  publish-app.yml       App Hub publishing workflow: on tag push, produces the
+.github/
+  ISSUE_TEMPLATE/
+    bug-report.yml      Problem report template (fields mirror what SUPPORT.md asks for)
+    config.yml          Blank-issue switch plus three links (security / upstream / build)
+  workflows/
+    publish-app.yml     App Hub publishing workflow: on tag push, produces the
                         GitHub-attested app.bundle.pack.json (no publisher key needed)
 review/                 Release review records (for App Hub maintainers; not app runtime)
   GATE.txt / GATE.json  The hub check admission output (PASSED, no findings)
@@ -646,7 +650,9 @@ review/                 Release review records (for App Hub maintainers; not app
   ANSWERS.md            The publisher's answers, each citing source locations
   README.md             What these files are (and are not)
 PRIVACY.md              Privacy policy (listing's privacy_policy_url points here)
-SUPPORT.md              Support and reporting channel (listing's publisher.support points here)
+SUPPORT.md              Support and reporting channel (listing's publisher.support points
+                        at this repository's issue list; this file is its text version)
+SECURITY.md             Security policy (supported versions, how to report, redaction rules)
 docs/                   Test records, research notes, and demo videos
   media/                Demo videos (full 3:27 / short 1:39) and cover image
 ```
@@ -1277,3 +1283,16 @@ hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a2
 
 For the full comparison and historical context, see the "⚠️ Admission check" section of
 [`docs/RELEASE-NOTES-v0.4.1.md`](docs/RELEASE-NOTES-v0.4.1.md).
+
+## Acknowledgements
+
+Thanks to everyone who supported this project. This list is manually maintained by the project maintainers and covers both code and non-code contributions; it is not derived from Git commit statistics.
+
+| Contributor | Contribution Type | Details                             | Profile / Link                  | Notes                                                          |
+| :---------- | :---------------- | :---------------------------------- | :------------------------------ | :------------------------------------------------------------ |
+| ody-cai     | Code | Core feature development, bug fixes | <https://github.com/ody-cai>    | — |
+| mark-liuzh  | Documentation | Core feature development, bug fixes | <https://github.com/mark-liuzh> | — |
+| AAAston     | Maintenance | README, usage guide, and tutorials  | <https://github.com/AAAston>    | Submitted updates under the ody-cai account during the project |
+
+Note: AAAston is a special case — updates were committed through the ody-cai account during the project.
+

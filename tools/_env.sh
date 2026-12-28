@@ -185,9 +185,32 @@ static_gate() {
     printf '%s\n' "$out" | tail -20 >&2
     rc=1
   fi
+  # ★ 2026-12-28（v0.6.2）：bundle 完整性摘要门禁。
+  #   App Hub 的 hub check 会**重算** bundle 的 BLAKE3 并与 manifest 比对，
+  #   不一致 ⇒ Finding::refuse("digest") = Refusal 级 ⇒ 结论从 PASSED 变
+  #   REFUSED，提交直接被拒。
+  #   2026-12-28 实测踩坑：一次安全修复改了 main.splash 190 行，manifest 里的
+  #   bundle_blake3 仍是旧值，**代码全绿、门禁全绿、应用能跑**，唯独审核时炸。
+  #   ⇒ 必须有一道静态门禁当场拦住。口径逐字对齐上游
+  #   crates/app-contract/src/bundle.rs::digest_dir。
+  if ! out=$("$PY" "$ROOT/tools/digest_gate.py" "$ROOT/${BUNDLE:-bundle}" 2>&1); then
+    echo "FATAL: bundle 完整性摘要门禁 tools/digest_gate.py 未通过：" >&2
+    printf '%s\n' "$out" | tail -20 >&2
+    rc=1
+  fi
+  # ★ 2026-12-28（v0.6.2）：安全修复回归夹具。
+  #   9 条 AI Scan 告警的修复（UID 别名、AI 排程脱敏、快照时机、ORGANIZER
+  #   转义、UID 序号落盘、模型方案日期、采纳前复核、冲突工作上限…）
+  #   各有独立的静态判据，必须进回归链路 —— 否则下一次有人改回旧写法，
+  #   没有一道门禁会红。
+  if ! out=$("$PY" "$ROOT/tools/test_security_fixes.py" 2>&1); then
+    echo "FATAL: 安全修复回归夹具 tools/test_security_fixes.py 未通过：" >&2
+    printf '%s\n' "$out" | tail -20 >&2
+    rc=1
+  fi
   # ⚠️ 退出码 2 = 前置/夹具失败（不是应用断言失败），run_all.sh 据此分两类汇总。
   [ "$rc" = "0" ] || exit 2
-  echo "静态门禁: brace / quotes / toplevel / deps / paintfix / btnfocus / cellhover / fncalls / ai_gates / host_errors / portability / shellsafe / writepoint / version_gate / host_compat 全过（15 道）"
+  echo "静态门禁: brace / quotes / toplevel / deps / paintfix / btnfocus / cellhover / fncalls / ai_gates / host_errors / portability / shellsafe / writepoint / version_gate / host_compat / digest / security_fixes 全过（17 道）"
 }
 
 # ── 前置检查：应用存储必须是干净的 ────────────────────────────────────

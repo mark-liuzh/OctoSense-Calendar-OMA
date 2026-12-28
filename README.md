@@ -488,7 +488,7 @@ makepad/platform/src/script/res.rs:574             平台自己设了一个「�
 | --- | --- | --- | --- |
 | `storage` | 事件库、天气缓存、导入快照、选定的天气城市 | **不发出任何东西** | 全程只在本机 |
 | `net` | 月历格子的天气（`sys.weather` 逐日取数，冷启动一次后缓存本机）；把用户输入的城市名换成经纬度（`sys.geocodenum`） | 天气：经纬度与日期；换城市：**仅用户输入的城市名**。**都不带任何事件字段** | 天气冷启动一次；换城市只在用户点「应用」时；断网回落上次缓存 |
-| `model` | 冲突详情区的「请模型给方案」 | **仅这一条冲突的标题与时长**（地点/描述/参与人/附件一律不发） | 只有用户点了那个按钮才发 |
+| `model` | 冲突详情区的「请模型给方案」；AI 排程面板的「解析」 | 改期：**仅这一条冲突的标题/权重/时长/规则建议**（匿名占位标识代替真实 UID，地点/描述/参与人/附件不发）；AI 排程：**你那句话经本地脱敏后的文本**（邮箱/URL/长数字串剥离，上限 200 字） | 只有用户点了对应按钮才发 |
 | `mail` | 导入面板的「邮件」按钮：读取会议邀请类邮件并加入预览 | **只在完整 OctoSense shell 中可用**；读取主题/发件人/日期/时间，不读正文；**不会自动写入事件库** | 只有用户点了「邮件」按钮才发；`card-host` 无此服务，会友好降级 |
 
 四条硬承诺，都有对应代码路径与测试：
@@ -630,8 +630,12 @@ tools/                  开发与实测工具（不属于应用运行时）
 seed.ics                基线测试数据（3 个事件，覆盖三种时间写法）
 conflict.ics            冲突测试数据（与 seed 重叠 30 分钟）
 edge.ics                边界测试数据（RRULE / EXDATE / RDATE / 转义 / 折行）
-.github/workflows/
-  publish-app.yml       App Hub 发布工作流：推 tag 时生成带 GitHub 证明的
+.github/
+  ISSUE_TEMPLATE/
+    bug-report.yml      问题反馈模板（字段对齐 SUPPORT.md 的要求）
+    config.yml          空白 issue 开关 + 三个外链入口（安全 / 上游 / 构建）
+  workflows/
+    publish-app.yml     App Hub 发布工作流：推 tag 时生成带 GitHub 证明的
                         app.bundle.pack.json（无需发布者密钥）
 review/                 发布审核记录（给 App Hub 维护者复核，非应用运行时）
   GATE.txt / GATE.json  hub check 的准入检查输出（PASSED，findings 为空）
@@ -639,7 +643,9 @@ review/                 发布审核记录（给 App Hub 维护者复核，非�
   ANSWERS.md            发布方逐条答复（每条引用源码位置）
   README.md             这些文件的性质说明
 PRIVACY.md              隐私说明（listing 的 privacy_policy_url 指向它）
-SUPPORT.md              支持与报告渠道（listing 的 publisher.support 指向它）
+SUPPORT.md              支持与报告渠道（listing 的 publisher.support 指向本仓库的
+                        issue 列表，这份文档是那个页面的文字版）
+SECURITY.md             安全策略（支持版本、上报方式、脱敏红线、影响范围）
 docs/                   实测记录与调研笔记 + 演示视频
   media/                演示视频（完整版 3:27 / 精简版 1:39）与封面图
 ```
@@ -1171,3 +1177,15 @@ hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a2
 → **PASSED**。
 
 完整对照与历史背景见 [`docs/RELEASE-NOTES-v0.4.1.md`](docs/RELEASE-NOTES-v0.4.1.md)「⚠️ 准入检查」一节。
+
+## 致谢
+
+感谢所有为本项目提供支持的贡献者。本表由维护者手动登记，涵盖代码与非代码贡献，不依赖 Git 提交统计。
+
+| 贡献者  | 贡献类型 | 具体贡献 | 主页 / 链接 | 备注 |
+| :--- | :--- | :------------- | :---------------------------- | :-------- |
+| ody-cai | 代码 | 核心功能开发、缺陷修复 | <https://github.com/ody-cai> | 无 |
+| mark-liuzh | 文档 | 核心功能开发、缺陷修复 | <https://github.com/mark-liuzh> | 无 |
+| AAAston | 维护 | README、使用说明与教程 | <https://github.com/AAAston> | 项目制作期间使用ody-cai账号提交 |
+
+**备注**：AAAston较为特殊，其在项目期间使用ody-cai的账号提交更新
