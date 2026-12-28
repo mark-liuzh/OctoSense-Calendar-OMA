@@ -14,13 +14,16 @@
 - **`ANSWERS.md` 是发布方的自评，不是维护者的结论。** 审核以 `bundle/` 中的
   实际字节为准。
 - **`GATE.txt` / `GATE.json` 必须由官方 `hub` 真实产出，不得手工编造。**
-  2026-12-28 起改由 `.github/workflows/admission-check.yml` 在 CI 里跑官方
-  `hub check` / `hub scan`，产物作为 artifact 上传；维护者下载后覆盖本目录即可。
+  当前这两份是 2026-12-28 在本机用官方 `hub` 二进制实跑出来的：
+  `hub check bundle --allow-unsigned` → **PASSED**，
+  `hub check bundle --allow-unsigned --json` → 同上（机器可读）。
+  另有 `.github/workflows/admission-check.yml` 在 CI 里跑同一套命令并产出
+  artifact，**发版前应以下载到的 artifact 为准**。
   手工编一份「PASSED」是伪造证据 —— 一旦与审核者自己跑的结论对不上，
   整份材料的可信度就没了。
-- 完整的扫描包（含 bundle 全量快照）**不进 git**，
-  按 App Flow 的惯例（原始扫描包属于本地开发产物），由 CI 的
-  `out/PACKET.json` 产出。
+- 完整的扫描包（含 bundle 全量快照，~676 KB）**不进 git**，
+  按 App Flow 的惯例（原始扫描包属于本地开发产物）。
+  需要时用 `hub scan bundle --packet <out.json>` 重新产出。
 
 ## ⚠️ 本目录记录的版本与摘要
 
@@ -28,10 +31,25 @@
 当前 v0.6.2 的 bundle 摘要为
 `5204b48718636a992af8604b78e3e113bafe1735686c5f3cd228c78e840400b4`。
 
+该摘要有**三方独立一致**作为交叉验证：
+
+| 来源 | 值 |
+|---|---|
+| 官方 `hub check` 实跑产出 | `5204b487…` |
+| 本仓库 `tools/digest_gate.py`（纯 Python BLAKE3 + 自实现排序） | `5204b487…` |
+| `bundle/manifest.json` 的 `integrity.bundle_blake3` | `5204b487…` |
+
 ⚠️ **若 `bundle/` 里的任何字节变了，本目录的记录即失效** ——
 `tools/digest_gate.py` 这道静态门禁会当场变红（它比对
 `manifest.json` 的 `integrity.bundle_blake3` 与实际字节）。
 门禁红了就说明：要么重新生成 GATE 记录，要么把 bundle 改回去。
+
+重算与校验：
+
+```bash
+python3 tools/digest_gate.py bundle         # 校验：失配即红，退出码 1
+python3 tools/digest_gate.py --stamp bundle  # 重算并写回 manifest
+```
 
 ## 本版的特别之处
 

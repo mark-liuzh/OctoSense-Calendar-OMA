@@ -50,6 +50,36 @@
 
 ---
 
+## 一之二、官方准入检查结果（真实产出）
+
+用官方 `hub` 二进制实跑：
+
+```
+com.oma.octosense.calendar 0.6.2 — PASSED
+  [warning] publisher-signature: unsigned: accountability rests on the hub alone
+  grants: capabilities {"mail", "model", "net", "storage"},
+          hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
+          storage 16777216 bytes, agent none
+```
+
+`review/GATE.txt` / `review/GATE.json` 即这份输出（不是手工编的）。
+唯一一条 warning 是 `unsigned` —— 自 v0.6.1 起走 GitHub 证明路线，
+bundle 不带旧 Ed25519 签名，这是**预期**状态。
+
+⚠️ 措辞变化：上游把 `declarations:` 改成了 `grants:`（旧记录来自更早的 hub 版本）。
+
+**digest 三方独立一致**（这是本次新增门禁的交叉验证）：
+
+| 来源 | 值 |
+|---|---|
+| 官方 `hub check` 实跑 | `5204b487…` |
+| `tools/digest_gate.py`（纯 Python BLAKE3 + 自实现排序） | `5204b487…` |
+| `bundle/manifest.json` | `5204b487…` |
+
+且官方 `hub stamp bundle` 与 `digest_gate.py --stamp` 输出相同、均幂等。
+
+---
+
 ## 二、两道新静态门禁
 
 ### `tools/digest_gate.py` —— bundle 完整性摘要
