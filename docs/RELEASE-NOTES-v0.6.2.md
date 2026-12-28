@@ -50,7 +50,7 @@
 
 ---
 
-## 一之二、官方准入检查结果（真实产出）
+## 二、官方准入检查结果（真实产出）
 
 用官方 `hub` 二进制实跑：
 
@@ -80,7 +80,7 @@ bundle 不带旧 Ed25519 签名，这是**预期**状态。
 
 ---
 
-## 二、两道新静态门禁
+## 三、两道新静态门禁
 
 ### `tools/digest_gate.py` —— bundle 完整性摘要
 
@@ -126,7 +126,7 @@ PASSED 变 **REFUSED**，提交直接被拒。而这类缺陷的特征是
 
 ---
 
-## 三、商店与隐私口径同步
+## 四、商店与隐私口径同步
 
 `bundle/listing.json` 的 `description` 原先写「**唯一联网的只有天气一项**」，
 但 v0.5.5 起就有 AI 排程会调 `model` —— 商店文案与隐私声明不一致。
@@ -146,20 +146,58 @@ PASSED 变 **REFUSED**，提交直接被拒。而这类缺陷的特征是
 
 ---
 
-## 四、准入检查记录改为 CI 产出
+## 五、准入检查记录的真实来源
 
 `review/GATE.txt` / `review/GATE.json` 是**官方 `hub` 的输出**。
 手工编一份「PASSED」是**伪造证据** —— 一旦与审核者自己跑的结论对不上，
 整份材料的可信度就没了。
 
-新增 `.github/workflows/admission-check.yml`：在 CI 里跑官方
+本版这两份是 2026-12-28 **在本机用官方 `hub` 二进制实跑出来的**
+（构建方法见 `docs/RELEASE-NOTES-v0.6.2.md` 附注），不是手工写的。
+
+另新增 `.github/workflows/admission-check.yml`：在 CI 里跑官方
 `hub check` / `hub scan`，把 `GATE.txt` / `GATE.json` / `QUESTIONS.json` /
 `PACKET.json` 产成 artifact。与 `publish-app.yml` 的分工：
 后者产发布件（带 GitHub 证明的 pack），前者只产证据（不碰 Release）。
 
+⚠️ **该工作流尚未推送到仓库**：新增 `.github/workflows/*.yml` 需要带
+`workflow` scope 的 GitHub token，而当前可用凭据只有 `repo` scope
+（GitHub 拒绝：`refusing to allow an OAuth App to create or update workflow`）。
+它已写好并在本地**完整实测通过**（产出的 GATE/QUESTIONS 与仓库现有记录一致），
+待有权限后推送即可。**不影响本版的审核** —— 审核看的是 `bundle/` 的实际字节，
+而那已由官方 `hub` 实跑确认 PASSED。
+
 ---
 
-## 五、不变式
+## 六、验证与限制（如实记录）
+
+### 已验证
+
+| 项 | 结果 |
+|---|---|
+| 官方 `hub check bundle --allow-unsigned` | **PASSED**（一条 warning：`unsigned`，走 GitHub 证明路线，属预期） |
+| 静态门禁 | **17 道全绿**（含新增的 `digest` 与 `security_fixes`） |
+| 安全修复回归夹具 | `tools/test_security_fixes.py` **21/21 PASS** |
+| digest 三方一致 | 官方 `hub check` / `digest_gate.py` / `manifest.json` 完全相同 |
+| `hub stamp` 等价性 | 官方 `hub stamp` 与 `digest_gate.py --stamp` 输出相同、均幂等 |
+| 纯 Python BLAKE3 | 与官方包在 40 个边界长度 + 300 组随机样本 + 分片喂入上全部一致 |
+| digest 门禁反向验证 | 改字节 / 加文件 / 改 manifest 三种失配场景均被拦住 |
+| 版本一致性 | `version_gate` PASS（测试版声明 4 处同步） |
+
+### ⚠️ 未验证（请勿默认它通过）
+
+| 项 | 状态 |
+|---|---|
+| **端到端流程（`run_all.sh` 的 8 条）** | **本机没有 `card-host`，未跑**。静态门禁全绿不等于端到端通过。 |
+| **真实宿主上的界面表现** | 未实机验证。9 项修复中 #1（冲突工作上限）、#6（预览日期）、#7（采纳前复核）都改动了交互路径，**建议在官方宿主 rc.6 上走一遍冲突 / 改期 / 回滚流程** |
+| **AI 排程的真实模型调用** | 未实机验证（`card-host` 不注册 `model.complete` 服务）。脱敏逻辑 `redact_for_model()` 有静态判据，但**真实文本的脱敏效果需要人看一眼** |
+| Windows / Linux | 未跑（v0.6.1 及以前的报告见 `docs/windows-toolchain-report.md`） |
+
+⇒ 审核或发布前，建议至少在官方宿主 rc.6 上跑一遍 `bash tools/run_all.sh`。
+
+---
+
+## 七、不变式
 
 - `reschedule()` 仍是唯一写入点，规则引擎与模型共用
 - AI 改期七道闸全部保留，且**新增**「写入前重跑校验」
