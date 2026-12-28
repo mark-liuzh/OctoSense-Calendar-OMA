@@ -1082,6 +1082,7 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Attested manifest | `octosense-app-manifest.json` (carries `integrity.github`: `tag` / `commit` / `repository` / `workflow`) plus `requires: ["publisher-github-v1"]` |
 | Submitted issue | posted on [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) (comment id `7899181176`; issue title and Version field updated to v0.6.1) |
 | Publisher identity | **GitHub attestation (`publisher-github-v1` / ADR 0002)** — no publisher key since v0.6.1 |
+| Upstream check | 2026-12-28: the latest desktop release is still **rc.6** (2026-10-11) — nothing new to adapt. Upstream main is at `17e72c52` (2026-12-24, **384** commits ahead of rc.6), but the three adapted services' source is **unchanged** (see AGENTS.md) |
 
 **`hub check` has been run** (2026-12-21):
 

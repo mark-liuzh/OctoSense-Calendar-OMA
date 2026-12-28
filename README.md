@@ -982,6 +982,7 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | Attested manifest | `octosense-app-manifest.json`（带 `integrity.github`：`tag` / `commit` / `repository` / `workflow`）+ `requires: ["publisher-github-v1"]` |
 | 提交 issue | 已提交 App Hub：[#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234)（评论 id `7899181176`，issue 标题与 Version 字段已更新为 v0.6.1） |
 | 发布方身份 | **GitHub 证明（`publisher-github-v1` / ADR 0002）** —— 自 v0.6.1 起不再使用发布者密钥 |
+| 上游核查 | 2026-12-28：最新桌面 release 仍是 **rc.6**（2026-10-11），无新版本可适配；上游 main 最新提交 `17e72c52`（12-24，领先 rc.6 **384** 提交），但已适配的三个服务源码**零变化**（详见 AGENTS.md） |
 
 **`hub check` 已跑过**（2026-10-22）：
 

@@ -95,6 +95,47 @@ Add this app's own requirements, data sources and tests below.
 `agent_call:`）。应用内**按钮的 on_click 正好满足** press 条件；
 `clipboard.write` 与 `settings.open` **不消费** press（同一次点击里两个都能用）。
 
+### 上游宿主版本核查（2026-12-28 核查，结论：无新版本可适配）
+
+用户要求「看上游有没有出新版本，有就适配」。逐层核查结果：
+
+1. **发布版本没有更新**：最新 release 与 tag 仍是 **desktop v0.1.0-rc.6**
+   （2026-10-11）。App Hub README 推荐的「兼容预发布版」甚至还是 **rc.4**
+   （源码 `9266b008`）。rc.4 < rc.6，**rc.6 已是最新发布**。
+2. **main 有进展**：最新提交 `17e72c52`（2026-12-24），
+   按 `compare desktop-v0.1.0-rc.6...main` 计 **领先 384 个提交**
+   （README 历史段里的「337」是写文档当时的数字，不要当成当前值）。
+3. **我们已适配的三个服务零变化**：`app_clipboard.rs` / `app_settings_link.rs` /
+   `app_fullscreen.rs` 在 12-18 快照与 12-24 main 之间**逐字节相同**；
+   仍然**不覆写 `api_methods()`** ⇒ 「不能用 `runtime.describe` 探测、
+   只能用错误原文」的结论**继续成立**。
+   源码注释给出了架构原因（`app_fullscreen.rs`）：这三个服务
+   「It describes no method to App Hub's discovery yet: App Hub's contract
+   knows no capability a window method could name (`KNOWN_CAPABILITIES`)」——
+   **不声明 `host_api`、不用 `requires` 声明它们，同样继续正确**。
+4. **main 新增的其它文件都不是给脚本应用的**：
+   - `host_tools/studio_image.rs`（`studio.image`）—— 第 567 行拒绝
+     `CallerKind::AppPeer`，文档明说「offers the tool to the system agent only」
+     ⇒ 只有系统 agent 能用，普通脚本应用调不到。
+   - `chosen_files.rs` —— 注释写明服务于 **process app**
+     （`AppToStudio::ChosenFile` 通道，ADR 0015），**不是** Splash 的
+     `host.request` 服务。
+   - 其余新文件（`edge_reveal` / `launch_input` / `mac_*` / `prebuild` /
+     `quit_alert` / `update_restart` / `voice_input` / `window_frames`）
+     均无 `impl HostService`，是 shell 内部模块。
+5. **App Hub 契约的 `KNOWN_CAPABILITIES` 无变化**：最新 main 与本机 10 月快照
+   **都是 120 项，集合完全一致**（无增无减）⇒ 没有可新声明的 capability。
+6. **顺带验证了一个此前未验的点**：rc.6 的 `Cargo.lock` 把 `app-contract` 锁在
+   `rev=386359153ed6377b5f047bd9ed2767a6a2ac2bc7`（版本 `1.12.0`），
+   该版本的 `KNOWN_FEATURES` **包含 `publisher-github-v1`**。
+   ⇒ v0.6.1 改走 GitHub 证明路线（attested manifest 自动加
+   `requires: ["publisher-github-v1"]`）**不会被 rc.6 因未知 feature 拒装**。
+   （App Hub README 关于目录 v2 的部分写「需要 RC2」指的是目录格式，不是特性名。）
+
+**维护约定**：上游没有新的桌面 release 时，不必为本应用改代码；
+只需复核第 3 点（三个服务的源码有无变化）。若哪天 main 给它们加上
+`api_methods()` 覆写，再评估能否改用 `runtime.describe`。
+
 ⚠️⚠️ **不要删 `geocoding-api.open-meteo.com`**（2026-10-12 复核，v0.5.1 曾误删过一次）：
 
 ```
