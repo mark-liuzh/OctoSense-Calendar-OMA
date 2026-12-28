@@ -1282,3 +1282,16 @@ hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a2
 
 For the full comparison and historical context, see the "⚠️ Admission check" section of
 [`docs/RELEASE-NOTES-v0.4.1.md`](docs/RELEASE-NOTES-v0.4.1.md).
+
+## Acknowledgements
+
+Thanks to everyone who supported this project. This list is manually maintained by the project maintainers and covers both code and non-code contributions; it is not derived from Git commit statistics.
+
+| Contributor | Contribution Type | Details                             | Profile / Link                  | Notes                                                          |
+| :---------- | :---------------- | :---------------------------------- | :------------------------------ | :------------------------------------------------------------ |
+| ody-cai     | Code | Core feature development, bug fixes | <https://github.com/ody-cai>    | — |
+| mark-liuzh  | Documentation | Core feature development, bug fixes | <https://github.com/mark-liuzh> | — |
+| AAAston     | Maintenance | README, usage guide, and tutorials  | <https://github.com/AAAston>    | Submitted updates under the ody-cai account during the project |
+
+Note: AAAston is a special case — updates were committed through the ody-cai account during the project.
+
