@@ -496,7 +496,7 @@ Here is where each capability is used, what it sends, and when:
 | --- | --- | --- | --- |
 | `storage` | Event store, weather cache, import snapshots, selected weather city | **Nothing** | On-device only, at all times |
 | `net` | Weather on month cells (`sys.weather`, fetched per day, cached locally after one cold start); translating a typed city name to coordinates (`sys.geocodenum`) | Weather: coordinates and date; city change: **only the city name the user typed**. **No event fields in either case** | Weather on the first cold start; city change only when the user presses Apply; offline falls back to the last cache |
-| `model` | "Ask the model for a plan" in conflict details | **Only that conflict's title and duration** (never location, description, attendees, or attachments) | Only after the user presses that button |
+| `model` | "Ask the model for a plan" in conflict details; "Parse" in the AI scheduling panel | Reschedule: **only that conflict's titles/weights/duration/rule suggestion** (anonymous placeholder instead of real UID; never location, description, attendees, or attachments). AI scheduling: **your sentence after local redaction** (email/URL/long digit runs stripped, ≤200 chars) | Only after the user presses the corresponding button |
 | `mail` | The **Mail** button in the import panel: reads meeting-invitation mail and adds it to the preview | **Available only in the full OctoSense shell**; reads subject / sender / date / time, not the body; **never writes to the event store automatically** | Only after the user presses **Mail**; `card-host` has no such service and degrades gracefully |
 
 Four hard commitments, each with a matching code path and test:
