@@ -968,6 +968,18 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 
 ### ★ 当前权威值 = v0.6.1（2026-12-21）
 
+### 上游宿主核查（2026-12-28，与上方具体发布版本无关）
+
+> 这一节回答的是「上游有没有出新宿主版本、要不要适配」，**不随本仓库自身版本号变化**。
+
+- **上游没有新发布版本**：最新桌面 release 与 tag 仍是 **desktop v0.1.0-rc.6**（2026-10-11）。
+- **上游 main 有进展**：最新提交 `17e72c52`（2026-12-24），领先 rc.6 **384** 个提交。
+- **但无需适配**：我们已适配的三个服务（`clipboard.write` / `settings.open` / `window.fullscreen`）
+  在 main 上源码**零变化**，仍未覆写 `api_methods()`、仍不对应任何 `KNOWN_CAPABILITIES`。
+  App Hub 的 `KNOWN_CAPABILITIES` 也仍是 120 项，无增无减。
+- 完整的逐层核查证据（含 `studio.image`、`chosen_files` 为何不适用）见 [AGENTS.md](AGENTS.md) 的「上游宿主版本核查」小节。
+
+
 > 本README 里**只有这一节**是当前权威值。其余「历史记录」节的 digest / signature 均已作废，
 > 只为追溯留档，不可作为发布基准。
 
@@ -988,7 +1000,6 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | Attested manifest | `octosense-app-manifest.json`（带 `integrity.github`：`tag` / `commit` / `repository` / `workflow`）+ `requires: ["publisher-github-v1"]` |
 | 提交 issue | 已提交 App Hub：[#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234)（评论 id `7899181176`，issue 标题与 Version 字段已更新为 v0.6.1） |
 | 发布方身份 | **GitHub 证明（`publisher-github-v1` / ADR 0002）** —— 自 v0.6.1 起不再使用发布者密钥 |
-| 上游核查 | 2026-12-28：最新桌面 release 仍是 **rc.6**（2026-10-11），无新版本可适配；上游 main 最新提交 `17e72c52`（12-24，领先 rc.6 **384** 提交），但已适配的三个服务源码**零变化**（详见 AGENTS.md） |
 
 **`hub check` 已跑过**（2026-10-22）：
 

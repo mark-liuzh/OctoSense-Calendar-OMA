@@ -1058,6 +1058,16 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 
 ### Current authoritative values: v0.6.1 (2026-12-21)
 
+### Upstream host check (2026-12-28 — independent of the release version above)
+
+> This section answers "did upstream ship a new host version, and do we need to adapt". It does **not** track this repository's own version number.
+
+- **No new upstream release**: the latest desktop release and tag are still **desktop v0.1.0-rc.6** (2026-10-11).
+- **Upstream main has moved**: the latest commit is `17e72c52` (2026-12-24), **384** commits ahead of rc.6.
+- **Nothing to adapt anyway**: the three services we adapted (`clipboard.write` / `settings.open` / `window.fullscreen`) are **unchanged** in main — they still do not override `api_methods()` and still correspond to no `KNOWN_CAPABILITIES` entry. App Hub's `KNOWN_CAPABILITIES` is still the same 120 entries.
+- Full evidence (including why `studio.image` and `chosen_files` do not apply) is in [AGENTS.md](AGENTS.md) under "上游宿主版本核查".
+
+
 > ⚠️ **v0.6.0 is a test build / early-adaptation build.**
 >
 > v0.6.0 exists to adapt host services that upstream has **not shipped yet**. On the
@@ -1088,7 +1098,6 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Attested manifest | `octosense-app-manifest.json` (carries `integrity.github`: `tag` / `commit` / `repository` / `workflow`) plus `requires: ["publisher-github-v1"]` |
 | Submitted issue | posted on [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) (comment id `7899181176`; issue title and Version field updated to v0.6.1) |
 | Publisher identity | **GitHub attestation (`publisher-github-v1` / ADR 0002)** — no publisher key since v0.6.1 |
-| Upstream check | 2026-12-28: the latest desktop release is still **rc.6** (2026-10-11) — nothing new to adapt. Upstream main is at `17e72c52` (2026-12-24, **384** commits ahead of rc.6), but the three adapted services' source is **unchanged** (see AGENTS.md) |
 
 **`hub check` has been run** (2026-12-21):
 
