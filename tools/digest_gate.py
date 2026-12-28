@@ -42,6 +42,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import blake3_pure  # noqa: E402
 from blake3_pure import blake3_hex, has_native, native_hex  # noqa: E402
 
 MANIFEST_FILE = "manifest.json"
@@ -154,6 +155,15 @@ def main():
     manifest_path = os.path.join(root, MANIFEST_FILE)
     if not os.path.exists(manifest_path):
         fail("找不到 %s（应与 bundle 同级）" % manifest_path)
+
+    # ── 先自检实现本身 ────────────────────────────────────────────────
+    # ⚠️ 这一步不能省：digest 门禁的价值全靠「它算的值与官方一致」支撑。
+    #   若纯 Python BLAKE3 或排序实现被改坏而没人发现，这道门禁会**绿着
+    #   说假话** —— 那比没有门禁更危险（2026-12-28 首版就踩过：
+    #   chunk 合并规则写错，在 chunk 整数倍长度上全错，却因随机样本恰好
+    #   避开边界而「看起来没问题」）。
+    if blake3_pure.selftest() != 0:
+        fail("BLAKE3 实现自检未通过 —— digest 门禁不可信，先修实现")
 
     try:
         actual = digest_dir(root)

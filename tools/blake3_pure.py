@@ -224,6 +224,82 @@ def blake3_hex(data):
     return h.finalize(32).hex()
 
 
+def selftest():
+    """自检：与官方 blake3 包交叉验证（权威向量 + 边界长度 + 随机样本）。
+
+    没有官方包时，只跑内置的权威向量（向量本身由官方实现生成）。
+    """
+    vectors = [
+        (b"", "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"),
+        (b"\x00" * 63, "990a6d20859d8f43865abd59d92a07aaef1c25c2257d017db07710152d06c0d5"),
+        (b"\x00" * 64, "4d006976636a8696d909a630a4081aad4d7c50f81afdee04020bf05086ab6a55"),
+        (b"\x00" * 1023, "5b10416d32f16b046bf4f2a8867960a16e99280dfd694e9a809a6bf849531697"),
+        (b"\x00" * 1024, "d6fd9de5bccf223f523b316c9cd1cf9a9d87ea42473d68e011dad13f09bf8917"),
+        (b"\x00" * 1025, "d2beb49d87e59db174cb3ff1440f1899422968df670d060fd7ce759e8cc160e7"),
+        (b"\x00" * 2048, "be2a8de3dcf46c94ce85cdc8e07ac308f4d8a95490d956c38d780fd610db0813"),
+        (b"\x00" * 2049, "b982335435308f3f5f5f51f5d45ecae6194641975e7b0bcaa1facd48ebabb28e"),
+        (b"\x00" * 3072, "aae9f164c4ba4a3f9bae88f07bc4df6042b4d7d08e079aa01bba465a7872d1a5"),
+        (b"\x00" * 4096, "b6fb73fc46938c981e2b0b4b1ef282adcfc89854d01bfe3972fdc4785b41b2c7"),
+        (b"\x00" * 5120, "30afd6f866182c27a59494b16f2ef615db4cbd8c0c1d7644ee9acf7690623d1e"),
+        (b"\x00" * 16384, "111f6c2f2ac0fc43154414a6e3e4c104cb04907e9453d3ac85cc5f55cc015b48"),
+    ]
+    ok = bad = 0
+    for data, expected in vectors:
+        got = blake3_hex(data)
+        if got == expected:
+            ok += 1
+        else:
+            bad += 1
+            print("FAIL 向量 len=%d\n  got     = %s\n  expected = %s"
+                  % (len(data), got, expected))
+    print("权威向量: PASS=%d FAIL=%d" % (ok, bad))
+
+    if not has_native():
+        print("（环境无官方 blake3 包，跳过交叉验证）")
+        return 0 if bad == 0 else 1
+
+    # 与官方包交叉验证：边界长度 + 随机样本 + 分片喂入
+    import os
+    import random
+    fails = []
+    lengths = [0, 1, 63, 64, 65, 1023, 1024, 1025, 2048, 2049, 3072,
+               4096, 5120, 8192, 16384, 65536, 100000]
+    for n in lengths:
+        data = os.urandom(n)
+        if blake3_hex(data) != native_hex(data):
+            fails.append("边界 len=%d" % n)
+    print("边界长度交叉验证: %d/%d 一致" % (len(lengths) - len(fails), len(lengths)))
+
+    rnd = random.Random(20261228)
+    rfail = 0
+    for _ in range(50):
+        data = os.urandom(rnd.randint(0, 20000))
+        if blake3_hex(data) != native_hex(data):
+            rfail += 1
+    print("随机样本交叉验证: %d/50 一致" % (50 - rfail))
+
+    # 分片喂入（增量接口）也必须一致
+    for n in (5000, 100000):
+        data = os.urandom(n)
+        h = _Hasher()
+        off = 0
+        while off < n:
+            k = rnd.randint(1, 3000)
+            h.update(data[off:off + k])
+            off += k
+        if h.finalize(32).hex() != native_hex(data):
+            fails.append("分片 len=%d" % n)
+
+    total_bad = bad + len(fails) + rfail
+    if total_bad:
+        print("FAIL: 纯 Python 实现与官方 blake3 包不一致 —— digest 门禁不可信")
+        for f in fails:
+            print("  " + f)
+        return 1
+    print("纯 Python BLAKE3 与官方实现完全一致 ✅")
+    return 0
+
+
 def has_native():
     """环境里是否装了官方 blake3 包。"""
     try:
@@ -240,44 +316,4 @@ def native_hex(data):
 
 
 if __name__ == "__main__":
-    # 权威测试向量：**由官方 blake3 包生成**（不是手抄，避免抄错）。
-    # 2026-12-28 首版手抄的向量有 11 条是错的 —— 空输入那条对，
-    # 其余全错却因为「凑巧」只差一位。教训：摘要向量必须由权威实现生成。
-    vectors = [
-        (b"\x00" * 0,
-         "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"),
-        (b"\x00" * 63,
-         "990a6d20859d8f43865abd59d92a07aaef1c25c2257d017db07710152d06c0d5"),
-        (b"\x00" * 64,
-         "4d006976636a8696d909a630a4081aad4d7c50f81afdee04020bf05086ab6a55"),
-        (b"\x00" * 1023,
-         "5b10416d32f16b046bf4f2a8867960a16e99280dfd694e9a809a6bf849531697"),
-        (b"\x00" * 1024,
-         "d6fd9de5bccf223f523b316c9cd1cf9a9d87ea42473d68e011dad13f09bf8917"),
-        (b"\x00" * 1025,
-         "d2beb49d87e59db174cb3ff1440f1899422968df670d060fd7ce759e8cc160e7"),
-        (b"\x00" * 2048,
-         "be2a8de3dcf46c94ce85cdc8e07ac308f4d8a95490d956c38d780fd610db0813"),
-        (b"\x00" * 2049,
-         "b982335435308f3f5f5f51f5d45ecae6194641975e7b0bcaa1facd48ebabb28e"),
-        (b"\x00" * 3072,
-         "aae9f164c4ba4a3f9bae88f07bc4df6042b4d7d08e079aa01bba465a7872d1a5"),
-        (b"\x00" * 4096,
-         "b6fb73fc46938c981e2b0b4b1ef282adcfc89854d01bfe3972fdc4785b41b2c7"),
-        (b"\x00" * 5120,
-         "30afd6f866182c27a59494b16f2ef615db4cbd8c0c1d7644ee9acf7690623d1e"),
-        (b"\x00" * 16384,
-         "111f6c2f2ac0fc43154414a6e3e4c104cb04907e9453d3ac85cc5f55cc015b48"),
-    ]
-    ok = bad = 0
-    for data, expected in vectors:
-        got = blake3_hex(data)
-        if got == expected:
-            ok += 1
-        else:
-            bad += 1
-            print("MISMATCH len=%d" % len(data))
-            print("  got     ", got)
-            print("  expected", expected)
-    print("权威向量: PASS=%d FAIL=%d" % (ok, bad))
-    raise SystemExit(0 if bad == 0 else 1)
+    raise SystemExit(selftest())
