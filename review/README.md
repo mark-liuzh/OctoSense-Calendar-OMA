@@ -29,15 +29,15 @@
 
 `GATE.txt` / `GATE.json` 验证的是**它们被生成那一刻**仓库里那一份 bundle。
 当前 v0.6.2 的 bundle 摘要为
-`5204b48718636a992af8604b78e3e113bafe1735686c5f3cd228c78e840400b4`。
+`c707bf7bd987b4802e1667e98f883b608b09e840a323a3e5c210d50a3162e77e`。
 
 该摘要有**三方独立一致**作为交叉验证：
 
 | 来源 | 值 |
 |---|---|
-| 官方 `hub check` 实跑产出 | `5204b487…` |
-| 本仓库 `tools/digest_gate.py`（纯 Python BLAKE3 + 自实现排序） | `5204b487…` |
-| `bundle/manifest.json` 的 `integrity.bundle_blake3` | `5204b487…` |
+| 官方 `hub check` 实跑产出 | `c707bf7b…` |
+| 本仓库 `tools/digest_gate.py`（纯 Python BLAKE3 + 自实现排序） | `c707bf7b…` |
+| `bundle/manifest.json` 的 `integrity.bundle_blake3` | `c707bf7b…` |
 
 ⚠️ **若 `bundle/` 里的任何字节变了，本目录的记录即失效** ——
 `tools/digest_gate.py` 这道静态门禁会当场变红（它比对

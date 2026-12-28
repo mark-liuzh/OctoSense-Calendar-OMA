@@ -130,7 +130,7 @@ python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <this repository
 
 Release baseline **`pending`** (tag `v0.6.2`; 2026-12-28).
 This bundle is byte-for-byte identical in **this repository's `bundle/`, that GitHub commit, and the unpacked
-Release `v0.6.2` download**. The manifest declares digest `5204b487…` (unsigned — see below).
+Release `v0.6.2` download**. The manifest declares digest `c707bf7b…` (unsigned — see below).
 
 Reproduced locally (ody-cai's Mac):
 
@@ -1103,7 +1103,7 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | Verification | static gates **17/17** green (including the new `digest` and `security_fixes`) · official OctoSense 0.1.0-rc.6 e2e **10/11** (measured on v0.6.1) · host `[E]` **0** (2026-10-22) · each of v0.6.2's 9 security fixes has its own static check (`tools/test_security_fixes.py`, 21 PASS) · ⚠️ **this machine has no card-host, so v0.6.2 has not run the end-to-end flows** |
 | Lossless round-trip | 0 added / 0 rescheduled / N skipped (still holds) |
-| Bundle blake3 | `5204b48718636a992af8604b78e3e113bafe1735686c5f3cd228c78e840400b4` (computed by `tools/digest_gate.py` with the upstream `digest_dir` semantics, cross-verified) |
+| Bundle blake3 | `c707bf7bd987b4802e1667e98f883b608b09e840a323a3e5c210d50a3162e77e` (computed by `tools/digest_gate.py` with the upstream `digest_dir` semantics, cross-verified) |
 | Publisher key id | none (v0.6.1 uses the GitHub-attested route; v0.5.21 and earlier used `OMA`) |
 | Release | `v0.6.1` (pending · **prerelease**) |
 | Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes (22 files) |

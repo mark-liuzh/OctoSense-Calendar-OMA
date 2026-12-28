@@ -72,9 +72,9 @@ bundle 不带旧 Ed25519 签名，这是**预期**状态。
 
 | 来源 | 值 |
 |---|---|
-| 官方 `hub check` 实跑 | `5204b487…` |
-| `tools/digest_gate.py`（纯 Python BLAKE3 + 自实现排序） | `5204b487…` |
-| `bundle/manifest.json` | `5204b487…` |
+| 官方 `hub check` 实跑 | `c707bf7b…` |
+| `tools/digest_gate.py`（纯 Python BLAKE3 + 自实现排序） | `c707bf7b…` |
+| `bundle/manifest.json` | `c707bf7b…` |
 
 且官方 `hub stamp bundle` 与 `digest_gate.py --stamp` 输出相同、均幂等。
 

@@ -129,7 +129,7 @@ python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <此仓库>/bund
 
 发布基准 **`待提交`**（tag `v0.6.2`；2026-12-28）。
 这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.6.2` 下载件解包三处逐字节一致**，
-manifest 声明的 digest 是 `5204b487…`。
+manifest 声明的 digest 是 `c707bf7b…`。
 
 本机（ody-cai Mac）复现：
 
@@ -1006,7 +1006,7 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | 验证 | 静态门禁 **17** 道全绿（含新增的 `digest` 与 `security_fixes`）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11**（v0.6.1 实测）· 宿主 `[E]` **0**（2026-10-22）· v0.6.2 的 9 项安全修复各有独立静态判据（`tools/test_security_fixes.py`，21 项 PASS）· ⚠️ **本机无 card-host，v0.6.2 未跑端到端流程** |
 | 往返无损 | 新增 0 / 改期 0 / 跳过 N（仍然成立） |
-| Bundle blake3 | `5204b48718636a992af8604b78e3e113bafe1735686c5f3cd228c78e840400b4`（由 `tools/digest_gate.py` 按上游 `digest_dir` 口径算出并交叉验证） |
+| Bundle blake3 | `c707bf7bd987b4802e1667e98f883b608b09e840a323a3e5c210d50a3162e77e`（由 `tools/digest_gate.py` 按上游 `digest_dir` 口径算出并交叉验证） |
 | Publisher key id | 无（v0.6.1 起走 GitHub 证明路线；v0.5.21 及以前用 `OMA`） |
 | Release | [`v0.6.1`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.1)（**prerelease**，测试版；含 `app.bundle.pack.json` 等 4 个资产） |
 | Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes（22 files） |
