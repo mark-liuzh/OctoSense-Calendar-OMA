@@ -50,7 +50,20 @@
 
 ---
 
-## 二、官方准入检查结果（真实产出）
+## 二、发布结果与官方准入检查（真实产出）
+
+**已发布**：tag `v0.6.2` · commit `8b00d84` · workflow run `52293224169`（success）
+· Release id `500834033`（**prerelease**，测试版）
+
+| 字段 | 值 |
+|---|---|
+| Release pack SHA256 | `fb47640f2849977e198adfa4f6f43c771abb01e92741da29a36832e5d9814429`（4,563,613 bytes，远端下载实测一致 ✅） |
+| Attested manifest | `bundle_blake3` = `c707bf7b…`（与仓库 manifest 一致） |
+| `hub publisher-unpack` | **PASSED，findings 为空** |
+| `hub publisher-verify` | **PASSED** |
+| 解包字节比对 | `main.splash` / `listing.json` 与仓库 `bundle/` **逐字节一致** |
+
+官方 `hub check` 输出：
 
 用官方 `hub` 二进制实跑：
 
