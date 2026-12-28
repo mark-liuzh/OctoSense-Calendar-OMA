@@ -1097,27 +1097,28 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 
 | Field | Value |
 | --- | --- |
-| Commit | `9aae33d` (main, v0.6.2 — security-fix wrap-up) |
-| Tag | `v0.6.2` (**pending push** — the real tag and commit are filled in after release) |
+| Commit | `8b00d8400672558d677f51ca9440047b5e0c64df` (main, v0.6.2) |
+| Tag | `v0.6.2` (pushed) |
 | capabilities | `["storage", "net", "model", "mail"]` (**no** `location`) |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | Verification | static gates **17/17** green (including the new `digest` and `security_fixes`) · official OctoSense 0.1.0-rc.6 e2e **10/11** (measured on v0.6.1) · host `[E]` **0** (2026-10-22) · each of v0.6.2's 9 security fixes has its own static check (`tools/test_security_fixes.py`, 21 PASS) · ⚠️ **this machine has no card-host, so v0.6.2 has not run the end-to-end flows** |
 | Lossless round-trip | 0 added / 0 rescheduled / N skipped (still holds) |
 | Bundle blake3 | `c707bf7bd987b4802e1667e98f883b608b09e840a323a3e5c210d50a3162e77e` (computed by `tools/digest_gate.py` with the upstream `digest_dir` semantics, cross-verified) |
 | Publisher key id | none (v0.6.1 uses the GitHub-attested route; v0.5.21 and earlier used `OMA`) |
-| Release | `v0.6.1` (pending · **prerelease**) |
-| Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes (22 files) |
-| Zip sha256 | `1a93f945fa77134d84ebbb516571c5733b4a355217a2c3b06d2721e4e2c0fec1` |
-| Release pack SHA256 | `98f9d1f227ae74ea664aca746f311d1eff9a10cb9c093f396e9462397639a056` (`app.bundle.pack.json`; verified identical to the remote download and to `release-receipt.json`) |
+| Release | [`v0.6.2`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.2) (**prerelease**, test build; 3 assets) |
+| Release pack SHA256 | `fb47640f2849977e198adfa4f6f43c771abb01e92741da29a36832e5d9814429` (`app.bundle.pack.json` · 4,563,613 bytes; verified by download ✅, same as `release-receipt.json`) |
+| Release asset verification | `hub publisher-unpack` → **PASSED, no findings**; `hub publisher-verify` → **PASSED**; the unpacked `main.splash` / `listing.json` are **byte-for-byte identical** to the repository's `bundle/` |
+| Workflow run | [52293224169](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/actions/runs/52293224169) (`success`) |
 | Attested manifest | `octosense-app-manifest.json` (carries `integrity.github`: `tag` / `commit` / `repository` / `workflow`) plus `requires: ["publisher-github-v1"]` |
 | Submitted issue | posted on [#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234) (comment id `7899181176`; issue title and Version field updated to v0.6.1) |
 | Publisher identity | **GitHub attestation (`publisher-github-v1` / ADR 0002)** — no publisher key since v0.6.1 |
 
-**`hub check` has been run** (2026-12-21):
+**`hub check` has been run** (2026-12-28, with the official `hub` binary):
 
 ```
-com.oma.octosense.calendar 0.6.0 — PASSED
-  declarations: capabilities {"mail", "model", "net", "storage"},
+com.oma.octosense.calendar 0.6.2 — PASSED
+  [warning] publisher-signature: unsigned: accountability rests on the hub alone
+  grants: capabilities {"mail", "model", "net", "storage"},
           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
           storage 16777216 bytes, agent none
 ```

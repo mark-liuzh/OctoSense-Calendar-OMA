@@ -1000,27 +1000,28 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 
 | 字段 | 值 |
 | --- | --- |
-| Commit | `9aae33d`（main，v0.6.2 · 安全修复收尾） |
-| Tag | `v0.6.2`（**待推送** —— 发版后回填真实 tag 与 commit） |
+| Commit | `8b00d8400672558d677f51ca9440047b5e0c64df`（main，v0.6.2） |
+| Tag | `v0.6.2`（已推送） |
 | capabilities | `["storage", "net", "model", "mail"]`（**不含** `location`） |
 | network.hosts | `["api.open-meteo.com", "geocoding-api.open-meteo.com"]` |
 | 验证 | 静态门禁 **17** 道全绿（含新增的 `digest` 与 `security_fixes`）· 官方 OctoSense 0.1.0-rc.6 E2E **10/11**（v0.6.1 实测）· 宿主 `[E]` **0**（2026-10-22）· v0.6.2 的 9 项安全修复各有独立静态判据（`tools/test_security_fixes.py`，21 项 PASS）· ⚠️ **本机无 card-host，v0.6.2 未跑端到端流程** |
 | 往返无损 | 新增 0 / 改期 0 / 跳过 N（仍然成立） |
 | Bundle blake3 | `c707bf7bd987b4802e1667e98f883b608b09e840a323a3e5c210d50a3162e77e`（由 `tools/digest_gate.py` 按上游 `digest_dir` 口径算出并交叉验证） |
 | Publisher key id | 无（v0.6.1 起走 GitHub 证明路线；v0.5.21 及以前用 `OMA`） |
-| Release | [`v0.6.1`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.1)（**prerelease**，测试版；含 `app.bundle.pack.json` 等 4 个资产） |
-| Zip | `octosense-calendar-0.6.1-bundle.zip` · 2,788,286 bytes（22 files） |
-| Zip sha256 | `1a93f945fa77134d84ebbb516571c5733b4a355217a2c3b06d2721e4e2c0fec1` |
-| Release pack SHA256 | `98f9d1f227ae74ea664aca746f311d1eff9a10cb9c093f396e9462397639a056`（`app.bundle.pack.json`，远端下载实测一致 ✅，与 `release-receipt.json` 相同） |
+| Release | [`v0.6.2`](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.2)（**prerelease**，测试版；含 `app.bundle.pack.json` 等 3 个资产） |
+| Release pack SHA256 | `fb47640f2849977e198adfa4f6f43c771abb01e92741da29a36832e5d9814429`（`app.bundle.pack.json` · 4,563,613 bytes；远端下载实测一致 ✅，与 `release-receipt.json` 相同） |
+| Release 资产实测 | `hub publisher-unpack` → **PASSED，findings 为空**；`hub publisher-verify` → **PASSED**；解包出的 `main.splash` / `listing.json` 与仓库 `bundle/` **逐字节一致** |
+| Workflow run | [52293224169](https://github.com/mark-liuzh/OctoSense-Calendar-OMA/actions/runs/52293224169)（`success`） |
 | Attested manifest | `octosense-app-manifest.json`（带 `integrity.github`：`tag` / `commit` / `repository` / `workflow`）+ `requires: ["publisher-github-v1"]` |
 | 提交 issue | 已提交 App Hub：[#234](https://github.com/OctoSense-org/OctoSense-App-Hub/issues/234)（评论 id `7899181176`，issue 标题与 Version 字段已更新为 v0.6.1） |
 | 发布方身份 | **GitHub 证明（`publisher-github-v1` / ADR 0002）** —— 自 v0.6.1 起不再使用发布者密钥 |
 
-**`hub check` 已跑过**（2026-10-22）：
+**`hub check` 已跑过**（2026-12-28，官方 hub 二进制实跑）：
 
 ```
-com.oma.octosense.calendar 0.6.0 — 待重新 `hub check`（v0.5.21 已 PASSED）
-  declarations: capabilities {"mail", "model", "net", "storage"},
+com.oma.octosense.calendar 0.6.2 — PASSED
+  [warning] publisher-signature: unsigned: accountability rests on the hub alone
+  grants: capabilities {"mail", "model", "net", "storage"},
           hosts {"api.open-meteo.com", "geocoding-api.open-meteo.com"},
           storage 16777216 bytes, agent none
 ```
