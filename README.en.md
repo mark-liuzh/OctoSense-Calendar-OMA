@@ -1062,7 +1062,7 @@ skip automatic rescheduling, and the capability declarations (`storage` + two `n
 | Item | Content |
 | --- | --- |
 | Team | **OMA** |
-| Members | `mark-liuzh`, `ody-cai` |
+| Members | `mark-liuzh`, `ody-cai`、`AAAston` |
 | App ID | `com.oma.octosense.calendar` |
 | Version | `0.5.21` (**official-host verification and full fix chain**: instruction budget, AI contract, and mail contract fully resolved, with six additional classes fixed on the real host) |
 | Form | OctoSense script application (Splash), a single `main.splash` plus static assets |
