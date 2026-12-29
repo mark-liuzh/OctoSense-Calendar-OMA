@@ -127,7 +127,8 @@ card-host --bundle bundle --app-data /tmp/octo-data --allow-unsigned --stamp
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <此仓库>/bundle
 ```
 
-发布基准 **`待提交`**（tag `v0.6.2`；2026-12-28）。
+发布基准 **`v0.6.2`**（tag `v0.6.2`；2026-12-28）。
+GitHub Release：https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.2
 这一份 bundle 在**本仓库 `bundle/`、GitHub 该 commit、Release `v0.6.2` 下载件解包三处逐字节一致**，
 manifest 声明的 digest 是 `c707bf7b…`。
 

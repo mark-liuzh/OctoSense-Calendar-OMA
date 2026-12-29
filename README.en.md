@@ -128,7 +128,8 @@ The app appears directly.
 python3 <workspace>/OctoScript-App-Design-Flow/tools/octo check <this repository>/bundle
 ```
 
-Release baseline **`pending`** (tag `v0.6.2`; 2026-12-28).
+Release baseline **`v0.6.2`** (tag `v0.6.2`; 2026-12-28).
+GitHub Release: https://github.com/mark-liuzh/OctoSense-Calendar-OMA/releases/tag/v0.6.2
 This bundle is byte-for-byte identical in **this repository's `bundle/`, that GitHub commit, and the unpacked
 Release `v0.6.2` download**. The manifest declares digest `c707bf7b…` (unsigned — see below).
 
