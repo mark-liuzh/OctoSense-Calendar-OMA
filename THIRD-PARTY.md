@@ -51,8 +51,14 @@
 ### 分发方式
 
 三份素材都以**文件形式随 bundle 打包**，运行时由宿主从本地读取。
-应用**不申请网络权限**，不会在使用时从字体 CDN 拉取素材，因此离线可用，
+应用**不会为了取素材而联网**——不会在使用时从字体 CDN 拉取素材，因此离线可用，
 也不构成对 `fonts.gstatic.com` 的运行时依赖。
+
+> ⚠️ 更正（2026-12-29）：此处原写作「应用**不申请网络权限**」，与事实不符。
+> `bundle/manifest.json` 的 `capabilities` 里**确实有 `net`**，`network.hosts`
+> 列了 2 个域（`api.open-meteo.com`、`geocoding-api.open-meteo.com`，用于天气与地名解析）。
+> 应用申请网络能力**只为天气与地名解析**，与这些素材无关。
+> 完整口径见 [`PRIVACY.md`](PRIVACY.md)。
 
 ---
 

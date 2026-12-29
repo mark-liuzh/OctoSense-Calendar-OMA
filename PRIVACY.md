@@ -130,16 +130,47 @@ OctoSense 日历是运行在 OctoSense 隔离宿主中的脚本应用。它的�
 
 ---
 
-## v0.6.0 是测试版（v0.6.0 is a test build）
+## v0.6.x 是测试版（v0.6.x is a test build）
 
-v0.6.0 是**提前适配版**，适配的是上游宿主**尚未发布**的新服务
+v0.6.x 是**提前适配版**，适配的是上游宿主**尚未发布**的新服务
 （剪贴板写入、跳转设置页）。在当前已发布的宿主（desktop v0.1.0-rc.6）上，
-它的**行为与 v0.5.9 完全一致** —— 新增的两个能力探测不到，就静默回落。
+新增的两个能力探测不到，就静默回落。
 
-**建议继续使用 v0.5.9**；v0.6.0 仅供尝鲜与反馈，随时可能调整。
+**当前发布基准是 v0.6.2**（tag `v0.6.2`，2026-12-28）。它在 v0.5.9 的基础上
+**新增了 9 项安全修复**，并带有实质行为变化（改期回滚语义、新建事件 UID 格式、
+快照落盘时机、AI 排程发给模型的内容）——详见
+[`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md)。
+
+**建议继续使用 v0.5.9**；v0.6.2 仅供尝鲜与反馈，随时可能调整。
 
 上面第五、六节描述的两个本机动作，**在当前已发布的宿主上根本不会发生**
 （服务不存在，探测即回落）。它们是为将来宿主升级后准备的。
+
+⚠️ 但 v0.6.2 的**数据外发口径没有放宽**：AI 排程仍只发你那句话经本地脱敏后的文本，
+冲突改期仍只拿那一条冲突的标题/权重/时长/规则建议（UID 以匿名占位符代替）。
+本节描述的「发送什么、什么时候发」对 v0.6.2 同样成立。
+
+v0.6.x is an **early-adaptation build** targeting host services the upstream host
+has not shipped yet; on the currently released host (desktop v0.1.0-rc.6) the two
+new capabilities are not detected and silently fall back.
+
+The current release baseline is **v0.6.2** (tag `v0.6.2`, 2026-12-28). It adds
+**9 security fixes** over v0.5.9 and carries substantive behaviour changes (rollback
+semantics, the UID format of newly created events, when snapshots are written, and
+what AI scheduling sends to the model) — see
+[`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md).
+
+**Stay on v0.5.9** unless you want to try it; v0.6.2 may change at any time.
+
+The two local-only actions described in sections 5 and 6 **still do not happen** on
+the currently released host (the services do not exist; detection falls back). They
+are there for when the host is upgraded.
+
+⚠️ But v0.6.2 **does not loosen the data-egress rules**: AI scheduling still sends
+only your locally redacted sentence, and conflict rescheduling still receives only
+that one conflict’s title/weight/duration/rule suggestions (UID replaced by an
+anonymous placeholder). Everything this document says about *what* is sent and
+*when* applies to v0.6.2 as well.
 
 ## 第三方
 

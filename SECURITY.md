@@ -11,8 +11,13 @@
 | --- | --- | --- |
 | **v0.5.9** | 稳定版（Release，非 prerelease） | ✅ |
 | v0.5.21 | 稳定版（Release，非 prerelease） | ✅ |
-| v0.6.0 / v0.6.1 | **测试版 / prerelease**（提前适配上游尚未发布的宿主服务） | ⚠️ 只收「测试版特有」的问题 |
+| v0.6.0 / v0.6.1 / **v0.6.2** | **测试版 / prerelease**（提前适配上游尚未发布的宿主服务） | ⚠️ 只收「测试版特有」的问题 |
 | ≤ v0.5.8 | 历史版本 | ❌ 不收 |
+
+**当前发布基准是 v0.6.2**（tag `v0.6.2`，2026-12-28），Release 标记为 prerelease。
+它相对 v0.5.9 **有实质行为变化**（改期回滚语义、新建事件 UID 格式、快照落盘时机、
+AI 排程发给模型的内容），并修复了 9 项 AI Scan 检出的安全问题 ——
+详见 [`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md)。
 
 ⚠️ **v0.6.x 是测试版**：它适配的宿主服务（`clipboard.write` / `settings.open`）
 在当前已发布的宿主（desktop v0.1.0-rc.6）上**还不存在**，应用会静默回落到旧路径。
@@ -23,13 +28,13 @@
 
 **用 GitHub 私密漏洞上报（Security Advisory）——优先走这条。**
 
-仓库 owner 请在仓库 **Settings → Security → Code security → Private vulnerability
-reporting** 打开该开关。开关打开后，本页面的「Report a vulnerability」按钮会出现，
-提交的内容只有仓库维护者可见。
+仓库 **Settings → Security → Code security → Private vulnerability reporting**
+的开关**已开启**（`private-vulnerability-reporting` 接口返回 `enabled: true`）。
+本页面的「Report a vulnerability」按钮会出现，提交的内容只有仓库维护者可见。
 
-> ⚠️ **当前状态：该开关已开启。**
+> ✅ **当前状态：私密上报通道可用。**
 
-**开关未开启期间的过渡办法**：开一个**公开 issue**，但
+**万一按钮不见了**（例如开关被误关或页面报错）：开一个**公开 issue**，但
 
 - 标题只写一行概括，例如「安全：导入路径可越界读取本机文件」，**不要**贴 PoC 代码、
   复现脚本、payload 或 exploit 输出；
@@ -76,11 +81,13 @@ Issues 是公开的，任何人都能看到，且**不会自动删除**。
 1. 复现。复现不了的问题会被关掉，但**不会**被无视——会说明缺了什么信息。
 2. 定级。影响本地数据、越权读取、或能让应用连到清单外主机的，我们认真处理。
 3. 修复并发新版。修复走 `manifest.json` 的版本号 + 新 tag + 新 Release 的既有流程
-   （见 `docs/RELEASE-NOTES-v0.6.1.md`）。
+   （见 `docs/RELEASE-NOTES-v0.6.2.md`）。
 4. 披露。修复发布后，公开 issue 会说明「已修复、哪个版本修的」。
 
-⚠️ **如果你需要的是「不公开」**：本仓库目前**没有**私密漏洞上报通道，
-只能走上面的「过渡办法」（先开公开 issue 索取私密联系方式）。我们不会假装有。
+⚠️ **如果你需要的是「不公开」**：私密漏洞上报通道**是开启的**
+（`Settings → Security → Code security → Private vulnerability reporting`），
+请优先用上面的 Security Advisory 入口。只有该入口不可用时，才走「过渡办法」
+（先开公开 issue 索取私密联系方式）。我们不会假装有私密渠道——但它确实存在。
 
 ## 范围之外 / Out of scope
 

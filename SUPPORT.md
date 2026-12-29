@@ -19,16 +19,38 @@ Issue 公开可见，请勿发布授权代码、令牌、私钥、配置、私�
 
 ---
 
-## v0.6.0 是测试版 / v0.6.0 is a test build
+## v0.6.x 是测试版 / v0.6.x is a test build
 
-v0.6.0 是**提前适配版**：它适配的是上游宿主**尚未发布**的新服务
+v0.6.x 是**提前适配版**：它适配的是上游宿主**尚未发布**的新服务
 （`clipboard.write` / `settings.open`）。在当前已发布的宿主
-（desktop v0.1.0-rc.6）上，它的**行为与 v0.5.9 完全一致**。
+（desktop v0.1.0-rc.6）上，这两个新能力探测不到，会静默回落。
 
-**建议继续使用 v0.5.9**；v0.6.0 仅供尝鲜与反馈，随时可能调整。
+**当前发布基准是 v0.6.2**（tag `v0.6.2`，2026-12-28）。它相对 v0.5.9
+**有实质行为变化**，不只是安全修复：
+
+- 改期回滚语义
+- 新建事件的 UID 格式
+- 快照落盘时机
+- AI 排程发给模型的内容
+
+⇒ **v0.5.9 的问题排查结论不能直接套到 v0.6.2 上**，请按 v0.6.2 的实际行为复现。
+v0.6.2 同时修复了 9 项安全问题（AI Scan 检出），详见
+[`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md)。
+
+**建议继续使用 v0.5.9**；v0.6.2 仅供尝鲜与反馈，随时可能调整。
 报告问题时请注明用的是哪个版本。
 
-v0.6.0 is an **early-adaptation build**: it targets host services the upstream host
-has not shipped yet. On the currently released host (desktop v0.1.0-rc.6) it
-**behaves exactly like v0.5.9**. **Stay on v0.5.9** unless you want to try it;
-v0.6.0 may change at any time. Please state which version you are reporting on.
+v0.6.x is an **early-adaptation build**: it targets host services the upstream host
+has not shipped yet, so on the currently released host (desktop v0.1.0-rc.6)
+those two capabilities are not detected and silently fall back.
+
+The current release baseline is **v0.6.2** (tag `v0.6.2`, 2026-12-28). It has
+**substantive behaviour changes** relative to v0.5.9 — not just security fixes:
+rollback semantics, the UID format of newly created events, when snapshots are
+written, and what AI scheduling sends to the model. The v0.5.9 troubleshooting
+verdicts therefore **do not carry over** to v0.6.2 — please reproduce against
+v0.6.2's actual behaviour. v0.6.2 also fixes 9 security issues reported by AI Scan;
+see [`docs/RELEASE-NOTES-v0.6.2.md`](docs/RELEASE-NOTES-v0.6.2.md).
+
+**Stay on v0.5.9** unless you want to try it; v0.6.2 may change at any time.
+Please state which version you are reporting on.
