@@ -972,7 +972,7 @@ ICS 往返 `新增 0 / 改期 0 / 跳过 N` 仍成立、全天事件仍不参与
 | 项 | 内容 |
 | --- | --- |
 | 队伍 | **OMA** |
-| 成员 | `mark-liuzh`、`ody-cai` |
+| 成员 | `mark-liuzh`、`ody-cai`、`AAAston` |
 | 应用 ID | `com.oma.octosense.calendar` |
 | 版本 | `0.6.0`（**新宿主服务适配**：一键复制 ICS / 模型没配好时一键跳去配置——上游 OctoSense main 新增的三个宿主服务提前适配，rc.6 上自动回落） |
 | 形态 | OctoSense 脚本应用（Splash），单 `main.splash` + 静态素材 |
