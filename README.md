@@ -1211,7 +1211,7 @@ hub check bundle --allow-unsigned --publisher-key OMA=46b11cc186e7a8ea8688c9d5a2
 感谢所有为本项目提供支持的贡献者。本表由维护者手动登记，涵盖代码与非代码贡献，不依赖 Git 提交统计。
 
 | 贡献者  | 贡献类型 | 具体贡献 | 主页 / 链接 | 备注 |
-| :--- | :--- | :------------- | :---------------------------- | :-------- |
+| :--- | :----- | :------------- | :---------------------------- | :-------- |
 | ody-cai | 代码 | 核心功能开发、缺陷修复 | <https://github.com/ody-cai> | 无 |
 | mark-liuzh | 文档 | 核心功能开发、缺陷修复 | <https://github.com/mark-liuzh> | 无 |
 | AAAston | 维护 | README、使用说明与教程 | <https://github.com/AAAston> | 项目制作期间使用ody-cai账号提交 |
