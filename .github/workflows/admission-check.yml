@@ -1,0 +1,169 @@
+name: Admission check
+
+# 跑官方 `hub check` / `hub scan`，把准入检查的**真实输出**产成 artifact。
+#
+# 为什么要有这个工作流（2026-12-28）：
+#   `review/GATE.txt` / `review/GATE.json` 是**发布方自评**，给 App Hub 维护者复核。
+#   它必须来自官方工具的真实运行 —— 手工编一份「PASSED」是伪造证据，
+#   一旦与审核者自己跑的结论对不上，整份材料的可信度就没了。
+#   ⇒ 这道工作流在 CI 里跑官方 hub，把 GATE.txt / GATE.json / QUESTIONS.json
+#     原样产出并上传为 artifact；维护者下载后覆盖 review/ 即可。
+#
+# 与 publish-app.yml 的分工：
+#   publish-app.yml  —— 发版时产出带 GitHub 证明的 pack（发布件）
+#   本工作流         —— 只做准入检查与扫描（证据），不产发布件、不碰 Release
+#
+# 触发：push 到 main / PR / 手动。**不发 tag 也能跑**（它是检查，不是发版）。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admission-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # ── 本地静态门禁（秒级，不需要宿主）───────────────────────────────
+      # 先跑自家门禁：`hub` 要编译整个 Rust crate 树（几分钟），
+      # 没必要为一个明显的括号错误浪费构建时间。
+      - name: Run local static gates
+        run: |
+          set -euo pipefail
+          python3 --version
+          # ⚠️ 门禁的**脚本名与参数形式各不相同**，不能塞进同一个 for 循环：
+          #   · splash 类门禁收 main.splash（brace / quotes / …）
+          #   · digest_gate 收 **bundle 目录**（不是 main.splash）
+          #   · 安全夹具的脚本名是 test_security_fixes.py（不是 security_fixes.py）
+          # 首版就是写成统一循环的，CI 上直接报
+          # "can't open file tools/digest.py" —— 本地实跑工作流的同一段脚本才发现。
+          for t in brace quotes toplevel deps paintfix btnfocus cellhover fncalls \
+                   version_gate; do
+            printf '  %-16s ' "$t"
+            if out=$(python3 "tools/$t.py" "bundle/main.splash" 2>&1); then
+              echo PASS
+            else
+              echo FAIL; printf '%s\n' "$out" | tail -20; exit 1
+            fi
+          done
+          printf '  %-16s ' "digest_gate"
+          if out=$(python3 tools/digest_gate.py bundle 2>&1); then
+            echo PASS
+          else
+            echo FAIL; printf '%s\n' "$out" | tail -20; exit 1
+          fi
+          printf '  %-16s ' "security_fixes"
+          if out=$(python3 tools/test_security_fixes.py bundle/main.splash 2>&1); then
+            echo PASS
+          else
+            echo FAIL; printf '%s\n' "$out" | tail -20; exit 1
+          fi
+
+      # ── 构建官方 hub ──────────────────────────────────────────────────
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: OctoSense-org/OctoSense-App-Hub
+          ref: 655114c4943cd2490daaefa2173e7b5aaa20669f
+          path: tools/app-hub
+          persist-credentials: false
+
+      - name: Read the pinned native runtime
+        id: runtime
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          pins = set()
+          for manifest in pathlib.Path('tools/app-hub/crates').glob('*/Cargo.toml'):
+              for line in manifest.read_text().splitlines():
+                  if 'git = "https://github.com/OctoSense-org/Octoscript-Makepad.git"' in line:
+                      pin = re.search(r'rev\s*=\s*"([0-9a-f]{40})"', line)
+                      assert pin, 'Missing immutable runtime revision'
+                      pins.add(pin.group(1))
+          assert len(pins) == 1, 'Expected one runtime revision'
+          with open(__import__('os').environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('revision=' + pins.pop() + '\n')
+          PY
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          repository: OctoSense-org/Octoscript-Makepad
+          ref: ${{ steps.runtime.outputs.revision }}
+          path: tools/octoscript-makepad
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@02cb101ec7c40f2c49e1d971d64511d8e1b74de
+        with:
+          toolchain: 1.97.1
+
+      - name: Build the official hub
+        run: |
+          set -euo pipefail
+          python3 tools/octoscript-makepad/tools/runtime.py prepare --root "$GITHUB_WORKSPACE/tools"
+          cargo build --manifest-path tools/app-hub/Cargo.toml --locked --release -p octosense-app-hub
+          tools/app-hub/target/release/hub --help >/dev/null
+
+      # ── 跑真实的准入检查 ──────────────────────────────────────────────
+      # ⚠️ 必须带 --allow-unsigned：自 v0.6.1 起 bundle 不带旧 Ed25519 签名，
+      #    改走 GitHub 证明路线（publisher-github-v1）；本地 check 没有
+      #    attestation，签名校验会判 Refusal。带 --allow-unsigned 后
+      #    只剩一条 warning（unsigned: accountability rests on the hub alone）。
+      #
+      # ⚠️ `hub scan` 的用法是 `hub scan <bundle> [--packet <out.json>]`：
+      #    它**不**把问题列表打到 stdout，而是写一份 review packet 到
+      #    --packet 指定的文件；那份 packet 的 `questions` 字段才是
+      #    审核者要答的 7 个问题（上游 scan.rs 的 Packet 结构）。
+      #    之前仓库里的 review/QUESTIONS.json 就是这样来的。
+      - name: Run hub check and hub scan
+        run: |
+          set -uo pipefail
+          HUB=tools/app-hub/target/release/hub
+          mkdir -p out
+          # ⚠️ 不用 `set -e`：hub check 失败时我们要**继续跑完**并把输出留进
+          #   artifact，而不是让脚本在第一行就崩掉（那样连失败原因都看不到）。
+          #   退出码用 if 捕获，不用 `echo $?` —— 后者在 set -e 下执行不到。
+          "$HUB" check bundle --allow-unsigned > out/GATE.txt 2>&1
+          check_exit=$?
+          echo "$check_exit" > out/check-exit.txt
+          "$HUB" check bundle --allow-unsigned --json > out/GATE.json 2> out/check-json.err
+          "$HUB" scan bundle --packet out/PACKET.json > out/scan.txt 2> out/scan.err
+          echo "--- check exit: $check_exit ---"
+          cat out/GATE.txt
+          cat out/check-json.err out/scan.err || true
+          # 从 packet 里抽出 questions，落成仓库同款的 QUESTIONS.json
+          if [ -s out/PACKET.json ]; then
+            python3 - <<'PY'
+          import json
+          packet = json.load(open('out/PACKET.json', encoding='utf-8'))
+          questions = packet.get('questions') or []
+          json.dump(questions, open('out/QUESTIONS.json', 'w', encoding='utf-8'),
+                    ensure_ascii=False, indent=2)
+          print('questions extracted: %d' % len(questions))
+          PY
+          fi
+          if [ "$check_exit" != "0" ]; then
+            echo "::error::hub check did not pass — see the artifact for details."
+            exit 1
+          fi
+
+      - name: Upload the admission records
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: admission-records
+          path: out/
+          if-no-files-found: error
+          retention-days: 30

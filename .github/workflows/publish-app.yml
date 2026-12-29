@@ -234,12 +234,32 @@ jobs:
           fi
           # ★ --prerelease：v0.6.x 是**测试版 / 提前适配版**，必须在 Release 上标出来。
           #   否则商店里它会跟正式版一样展示，用户看不出这是尝鲜版。
-          #   判据：manifest 的 listing 里带「【测试版】」前缀 ⇒ 标 prerelease。
+          #   判据：bundle 的 listing 里带「【测试版】」前缀 ⇒ 标 prerelease。
           #   （发布稳定版时把 listing 里的标记摘掉，这个条件自然不再成立。）
+          #
+          # ⚠️⚠️ 2026-12-28 修一个**从未生效过**的判据：
+          #   原写法是 `grep -q '【测试版】' app/bundle/listing.json 2>/dev/null`。
+          #   但 **publish job 根本没有 checkout 仓库**（它只用 download-artifact），
+          #   `app/bundle/listing.json` 这个路径**不存在** ⇒ grep 报错被 2>/dev/null
+          #   吞掉 ⇒ 判据恒为「不匹配」⇒ **所有 Release 都不会被标 prerelease**。
+          #   v0.6.1 的 Release 是当时手工用 API PATCH 补标的，
+          #   工作流里这段判定**一次都没真正生效过**；
+          #   v0.6.2 首发时原样复现了这个问题（Release prerelease=false），
+          #   也是手工补标的。
+          #   ⇒ 判据必须读 publish job **真正拥有**的文件：
+          #     artifact 里的 bundle（$RUNNER_TEMP/prepared/bundle/listing.json）。
+          #   并且**不许静默失败** —— 读不到就要让工作流红，而不是默默当成正式版发出去。
           PRERELEASE_FLAG=""
-          if grep -q '【测试版】' app/bundle/listing.json 2>/dev/null; then
+          LISTING="$RUNNER_TEMP/prepared/bundle/listing.json"
+          if [ ! -f "$LISTING" ]; then
+            echo "::error::listing.json not found at $LISTING — cannot decide the prerelease flag."
+            exit 1
+          fi
+          if grep -q '【测试版】' "$LISTING"; then
             echo "listing.json carries the test-build marker — marking the release as prerelease."
             PRERELEASE_FLAG="--prerelease"
+          else
+            echo "listing.json has no test-build marker — releasing as a stable version."
           fi
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "$RELEASE_TAG" $PRERELEASE_FLAG \
